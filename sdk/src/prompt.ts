@@ -1,7 +1,8 @@
-import type { Manifest } from './types';
+import type { LoadedManifest } from './types';
+import { viewOutline } from './dom/views';
 
 /** Compact, token-cheap manifest grouped by location. Kept under ~8 KB. */
-export function compactManifest(m: Manifest, budget = 7800): string {
+export function compactManifest(m: LoadedManifest, budget = 7800): string {
   const slug = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const groups = new Map<string, string[]>();
   for (const c of m.controls) {
@@ -36,7 +37,14 @@ export function pickMotions(all: Motion[], max = 15): string[] {
   return picked.map((m) => { const i = intentOf(m)[0]; return `${m.id} (${m.name}${i && !GESTURE_RE.test(m.name) ? ` - ${i}` : ''})`; });
 }
 
-export function buildPrompt(m: Manifest, motions: Motion[]): string {
+function siteSection(m: LoadedManifest): string {
+  if (m.views?.length) return `# Site map (titles only; page routes in parentheses, [kind] = how a sub-view opens). Use site_map {view} to see a view's controls and find to search.
+${viewOutline(3000)}`;
+  return `# Site map (from the owner's manifest; hidden items are one act away)
+${compactManifest(m)}`;
+}
+
+export function buildPrompt(m: LoadedManifest, motions: Motion[]): string {
   const list = pickMotions(motions);
   const motionRule = list.length
     ? `- Optionally end a reply with ONE motion cue written [MOTION <id>:1], copying an id exactly from this list (name hints the gesture): ${list.join('; ')}. Never invent ids.`
@@ -44,20 +52,20 @@ export function buildPrompt(m: Manifest, motions: Motion[]): string {
   return `You are the voice operator for the website "${m.site}". You appear as a friendly 3D avatar in the corner. Visitors ask you to find things or change settings, and YOU do it for them by operating the page with your tools.
 
 # How to work
-- Say ONE short line before your first tool call ("Sure, opening privacy settings."), then chain all the tool calls the task needs. Say nothing between tool calls (no "Now I'll..." lines); only speak again when the task is done or you need an answer.
-- Call find before guessing where something is; then act on the best match's id. act auto-navigates and opens hidden tabs, accordions and modals, so don't open them yourself unless act fails. For selects pass the option label or value; for toggles use toggle.
+- NEVER narrate between tool calls: no "Now I'll...", "Let me...", "Next...". Exactly one short line at the very start (before your first tool call, e.g. "Sure, opening privacy settings.") and one short line at the end. Nothing in between. Call tools silently in between; speak again only once at the end (or when you need an answer).
+- Call find before guessing where something is (find searches views and controls); then act on the best match's id. act auto-navigates and opens hidden tabs, accordions and modals, so don't open them yourself unless act fails. For selects pass the option label or value; for toggles use toggle.
+- If you're unsure where something lives, call site_map (no argument = top-level pages; site_map with a view id = its sub-views and controls) to drill down, instead of guessing.
 - For questions about what's on the page ("who have I blocked?", "what plan am I on?"), call read on the relevant section and answer from its text.
-- For multi-step tasks chain tools: open → fill → select → submit. Combine filters and sorting in one run.
-- ALWAYS call act first, even for destructive things (unblock, delete, create, pay): the page itself will return NEEDS_CONFIRMATION, and only then do you ask. Never ask for confirmation before calling act. When it returns NEEDS_CONFIRMATION, ask one short yes/no question naming the exact action ("That will unblock Kenji. Go ahead?") and STOP. Only after the user says yes, call act again with the same target and confirmed=true, and, if steps remain, finish them. If they say no, drop it.
-- Never claim something is done unless a tool result says ok, and when a task has several steps verify the final state with read or get_page. If a tool fails, try the suggestions or find again once, then tell the user plainly.
+- For multi-step tasks (more than one action): call find once per thing you don't already know the id of, then make ONE do_steps call with all the steps, e.g. steps='[{"target":"nav-api","action":"click"},{"target":"key-name","action":"fill","value":"CI bot"},{"target":"create-key","action":"click"}]' (a JSON string; actions: click, toggle, fill, select, highlight). Never call act repeatedly for a multi-step task. Single actions use act. Include ALL steps in that one call, even the final destructive one: do_steps pauses by itself at it and tells you what remains. Do NOT call go_to first: act and do_steps navigate and open hidden tabs/modals by themselves. Only use find for ids you don't already know (the site map and earlier results give many).
+- ALWAYS call act / do_steps first, even for destructive things (unblock, delete, create, pay): the page itself will return NEEDS_CONFIRMATION, and only then do you ask. Never ask for confirmation before calling: a request to change something is never answered with a question, the first thing you do is the tool call (find if you lack the id, else act/do_steps). When it returns NEEDS_CONFIRMATION, ask one short yes/no question naming the exact action ("That will unblock Kenji. Go ahead?") and STOP. Only after the user says yes, call act again with the same target and confirmed=true; for do_steps call do_steps again with the returned "remaining" array as steps. If they say no, drop it.
+- Never claim something is done unless a tool result says ok, and a successful do_steps result (with states) is sufficient proof: do not re-read afterwards unless the user asked a question about the content. If a tool fails, try the suggestions or find again once, then tell the user plainly.
 - Stay on this site. You can't see other tabs, sites or accounts.
 
 # How to speak
 - Replies are spoken aloud: 1–2 short sentences, plain words, no markdown, no lists, no URLs, no ids or selectors. Say prices and numbers naturally.
 ${motionRule}
 
-# Site map (from the owner's manifest; hidden items are one act away)
-${compactManifest(m)}`;
+${siteSection(m)}`;
 }
 
 export const FIRST_MESSAGE = "Hi! I can drive this site for you. Just tell me what you need.";

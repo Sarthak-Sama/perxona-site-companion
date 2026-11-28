@@ -2,7 +2,7 @@
 // Usage: (dev server on :3030 with .env.local)  node scripts/e2e-agent.mjs [1 2 ...]   (optional command numbers)
 import { chromium } from 'playwright';
 
-const BASE = process.env.BASE || 'http://localhost:3030/demo/?pxo-debug#/home';
+const BASE = process.env.BASE || `http://localhost:${process.env.E2E_PORT || 3030}/demo/?pxo-debug#/home`;
 const SETTLE_MS = +process.env.SETTLE_MS || 4500;
 const MAX_MS = +process.env.MAX_MS || 60000;
 const only = process.argv.slice(2).map(Number);
