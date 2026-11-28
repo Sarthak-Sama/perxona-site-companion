@@ -19,7 +19,7 @@ node scripts/dev-server.mjs >> .data/dev.log 2>&1 &   # http://localhost:3030
 - Builder: `http://localhost:3030/`
 - Debugging and session logs: `docs/debugging.md` (`node scripts/sessions.mjs`)
 
-Deploy: pushing `main` deploys to Vercel. Set the same env vars there, plus a Blob store for `BLOB_READ_WRITE_TOKEN`.
+Deploy: pushing `main` deploys to Vercel. Set the same app env vars there and connect a Blob store to the production project. Site map saves use the project's Blob OIDC credentials or `BLOB_READ_WRITE_TOKEN`.
 
 ## Hosted voice demo
 

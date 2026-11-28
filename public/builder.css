@@ -331,6 +331,7 @@ textarea { min-height: 120px; padding: 12px 14px; font: 13px/1.5 var(--mono); re
 .code-dots { display: flex; gap: 5px; } .code-dots i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,.18); }
 .code-empty { padding: 26px 18px; font-size: 14px; color: #8c9ac4; }
 pre.snippet { margin: 0; padding: 18px; font: 13.5px/1.7 var(--mono); white-space: pre-wrap; word-break: break-all; animation: typeIn 0.6s var(--ease); }
+pre.snippet-inline { max-height: 12rem; overflow: auto; }
 pre.snippet .t { color: #ff8fa3; } pre.snippet .a { color: #ffc83d; } pre.snippet .v { color: #7ee2b8; }
 @keyframes typeIn { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 #copy .ico-ok { display: none; }

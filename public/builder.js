@@ -4,7 +4,7 @@ const API = location.origin;
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 let manifest = null;
 let manifestUrl = '';
-let siteSaved = '';
+let inlineManifest = '';
 
 const setStatus = (id, msg, err = false) => { const el = $(id); el.textContent = msg; el.classList.toggle('err', err); el.classList.remove('ok'); };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -392,7 +392,12 @@ $('enrich-now').addEventListener('click', () => enrich(true));
 // After a manifest arrives (scan or explorer): reveal it, open the map, then enrich.
 async function gotManifest(m, statusId, msg) {
   manifest = m;
-  manifestUrl = ''; siteSaved = '';
+  manifestUrl = ''; inlineManifest = '';
+  $('snippet').hidden = true;
+  $('snippet-empty').hidden = false;
+  $('copy').disabled = true;
+  $('open-demo').disabled = true;
+  setStatus('gen-status', '');
   scan.phase('parse');
   scan.phase('views');
   scan.reveal(manifest);
@@ -479,18 +484,23 @@ function snippet() {
     $('scene').value && `data-scene="${$('scene').value}"`,
     $('voice').value && `data-voice="${$('voice').value}"`,
     $('pin').checked && manifestUrl && `data-manifest="${manifestUrl}"`,
+    inlineManifest && `data-manifest-inline="${esc(inlineManifest)}"`,
     'async',
   ].filter(Boolean);
   return `<script ${attrs.join('\n        ')}></script>`;
 }
 // Syntax colouring that keeps textContent identical to the raw snippet.
 const hl = (s) => esc(s).replace(/(&lt;\/?script)|(&gt;)|([\w-]+)=&quot;(.*?)&quot;/g, (m, tag, gt, a, v) => tag || gt ? `<span class="t">${tag || gt}</span>` : `<span class="a">${a}</span>=<span class="v">&quot;${v}&quot;</span>`);
-function renderSnippet() { $('snippet').innerHTML = hl(snippet()); }
+function renderSnippet() {
+  $('snippet').classList.toggle('snippet-inline', Boolean(inlineManifest));
+  $('snippet').innerHTML = hl(snippet());
+}
 function showSnippet() {
   renderSnippet();
   $('snippet').hidden = false;
   $('snippet-empty').hidden = true;
   $('copy').disabled = false;
+  $('open-demo').disabled = false;
   station('st-install', 'done');
   if (manifest) station('st-map', 'done');
 }
@@ -499,10 +509,11 @@ function updateGenerate() {
 }
 
 async function generate() {
+  if ($('generate').disabled) return;
   // Zero-config: with no manifest the snippet still works (the SDK scans the page); saving one just makes it richer.
   if (!manifest) {
-    manifestUrl = '';
-    showSnippet(); $('open-demo').disabled = true;
+    manifestUrl = ''; inlineManifest = '';
+    showSnippet();
     return setStatus('gen-status', 'No site map yet, so the snippet will scan each page live. Scan your site first for a fuller map.');
   }
   const raw = $('action-map').value.trim();
@@ -526,19 +537,24 @@ async function generate() {
       if (!(await enrich())) manifest = keep; else m = manifest;
     }
     scan.phase('save');
-    const r = await fetch(`${API}/api/manifest`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(m) });
-    const data = await r.json();
-    if (!r.ok) throw new Error(data.error);
+    const body = JSON.stringify(m);
+    const r = await fetch(`${API}/api/manifest`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+    const data = await r.json().catch(() => null);
+    if (!r.ok) throw new Error(data?.error || `HTTP ${r.status}`);
+    if (typeof data?.url !== 'string' || !data.url) throw new Error('The server returned no site map URL.');
     manifestUrl = data.url;
-    siteSaved = data.site || '';
+    inlineManifest = '';
+    const siteSaved = data.site;
     if (!siteSaved) $('pin').checked = true; // no http(s) origin to key on: only a pinned manifest can work
     showSnippet();
-    $('open-demo').disabled = false;
     scan.done(m);
-    setStatus('gen-status', siteSaved ? `Saved as the live site map for ${siteSaved} (${JSON.stringify(m).length.toLocaleString()} bytes). Paste the snippet and you're done.` : `Site map saved (${JSON.stringify(m).length.toLocaleString()} bytes), but its site is not an http(s) URL, so it is pinned in the snippet.`);
+    setStatus('gen-status', siteSaved ? `Saved as the live site map for ${siteSaved} (${body.length.toLocaleString()} bytes). Paste the snippet and you're done.` : `Site map saved (${body.length.toLocaleString()} bytes), but its site is not an http(s) URL, so it is pinned in the snippet.`);
     $('gen-status').classList.add('ok');
   } catch (e) {
-    setStatus('gen-status', `Save failed: ${e.message}`, true);
+    manifestUrl = '';
+    inlineManifest = JSON.stringify(m);
+    showSnippet();
+    setStatus('gen-status', `Could not save the live site map (${e.message}). The snippet includes your map directly. Open in demo uses the sample site map. You can retry saving above.`, true);
     scan.error(e.message, 'save');
     station('st-install', 'ready');
   } finally { $('generate').disabled = false; busy('generate', false); }
@@ -595,11 +611,13 @@ $('copy').addEventListener('click', async () => {
 });
 
 $('open-demo').addEventListener('click', () => {
-  const q = new URLSearchParams({ 'pxo-manifest': manifestUrl });
+  const url = new URL('/demo/', location.origin);
+  const q = url.searchParams;
+  if (manifestUrl) q.set('pxo-manifest', manifestUrl);
   if ($('voice').value) q.set('pxo-voice', $('voice').value);
   if ($('avatar').value) q.set('pxo-avatar', $('avatar').value);
   if ($('scene').value) q.set('pxo-scene', $('scene').value);
-  window.open(`/demo/?${q}`, '_blank');
+  window.open(url, '_blank', 'noopener');
 });
 
 // ---- Hero mini demo: a fake cursor, a spotlight and a speech bubble operate a sample site ----

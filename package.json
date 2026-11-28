@@ -11,7 +11,7 @@
     "demo-manifest": "node scripts/build-demo-manifest.mjs"
   },
   "dependencies": {
-    "@vercel/blob": "^0.27.0",
+    "@vercel/blob": "^2.9.0",
     "cheerio": "^1.0.0",
     "playwright-core": "1.65.1"
   },
