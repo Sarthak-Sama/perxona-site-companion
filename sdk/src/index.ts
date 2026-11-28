@@ -15,6 +15,7 @@ import { resolve, search } from './dom/resolve';
 import { reveal } from './dom/reveal';
 import { explore } from './explore/explore';
 import * as tel from './telemetry';
+import { loadManifest, watchRoutes, manifestInfo } from './manifest';
 
 const script = (document.currentScript as HTMLScriptElement | null) ?? document.querySelector<HTMLScriptElement>('script[src*="operator.js"]');
 const ds: Record<string, string | undefined> = { ...(script?.dataset ?? {}) };
@@ -40,24 +41,16 @@ const TOOL_LABEL: Record<string, (p: any) => string> = {
   do_steps: (p) => `⚙️ Running ${Array.isArray(p.steps) ? p.steps.length : ''} steps`,
 };
 
-async function loadManifest(): Promise<Manifest | null> {
-  try {
-    if (ds.manifestInline) return JSON.parse(ds.manifestInline);
-    if (ds.manifest) { const r = await fetch(ds.manifest); if (r.ok) return r.json(); }
-  } catch (e) { console.warn('[operator] manifest load failed', e); }
-  return null;
-}
-
 async function boot() {
   const q = new URLSearchParams();
   if (ds.avatar) q.set('avatar', ds.avatar);
   if (ds.scene) q.set('scene', ds.scene);
   const [cfg, manifest] = await Promise.all([
     fetch(`${API}/api/config?${q}`).then((r) => r.json() as Promise<Config>),
-    loadManifest(),
+    loadManifest(ds, API), // inline > data-manifest > /api/manifest?site=<origin> > passive scan of this page (see manifest.ts)
   ]);
-  if (manifest) state.manifest = manifest;
-  else state.manifest = { site: document.title || location.host, routes: [], controls: [] };
+  state.manifest = manifest;
+  watchRoutes(() => /[?&]pxo-explore\b/.test(location.search));
   const voiceMode = (ds.voiceMode as Config['voiceMode']) || cfg.voiceMode || 'eleven';
   const voiceId = ds.voice || cfg.defaultVoiceId;
 
@@ -185,16 +178,16 @@ async function boot() {
       try {
         const m = await explore({ onProgress: (msg) => ui.activity(`🗺 ${msg}`) });
         ui.activity(`🗺 ${m.views.length} views, ${m.controls.length} controls · saving…`);
-        const r = await fetch(`${API}/api/manifest`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(m) });
+        const r = await fetch(`${API}/api/manifest`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...m, site: location.origin }) }); // site key: this origin's live site map
         const j = await r.json();
         if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
         console.log('[operator] explorer manifest:', j.url, m);
-        ui.activity(`🗺 Manifest: ${j.url}`);
+        ui.activity(`🗺 Site map updated: ${m.views.length} views`);
       } catch (e) { console.warn('[operator] explore failed', e); ui.activity(`⚠️ explore: ${(e as Error).message}`); }
     }, 400);
   }
 
-  (window as any).PerxonaOperator = { explore, tools, say: tts.say, send: userSaid, state, dom: { ...dom, resolve, search, reveal }, presenter, start, ...(DEBUG ? { noteUserYes } : {}) /* e2e debug only */ };
+  (window as any).PerxonaOperator = { explore, tools, say: tts.say, send: userSaid, state, dom: { ...dom, resolve, search, reveal }, presenter, start, ...(DEBUG ? { noteUserYes } : {}) /* e2e debug only */, manifestInfo };
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

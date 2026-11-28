@@ -21,6 +21,8 @@ createServer(async (req, res) => {
     let url = new URL(req.url, `http://${req.headers.host}`);
     const m = url.pathname.match(/^\/m\/([\w-]+)\.json$/);
     if (m) url = new URL(`/api/manifest?id=${m[1]}`, url);
+    const sm = url.pathname.match(/^\/s\/([0-9a-f]{16})\.json$/);
+    if (sm) url = new URL(`/api/manifest?key=${sm[1]}`, url);
     if (url.pathname.startsWith('/api/')) {
       const name = url.pathname.slice(5).replace(/[^\w-]/g, '');
       const mod = await import(join(root, 'api', `${name}.js`) + `?t=${Date.now()}`);
