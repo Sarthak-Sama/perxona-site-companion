@@ -82,11 +82,11 @@ function makeChunker(emit: (s: string) => void) {
 type Turn = { text: string; calls: ToolCall[]; held: string[] };
 
 /** hold: from the first sentence ending in "?" onward, don't hand sentences to TTS yet (returned in `held`). */
-async function streamTurn(signal: AbortSignal, onText: (full: string) => void, hold: boolean): Promise<Turn> {
+async function streamTurn(signal: AbortSignal, onText: (full: string) => void, hold: boolean, noTools = false): Promise<Turn> {
   const r = await fetch(`${opts.api}/api/agent`, {
     method: 'POST', signal,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ system, messages: history }),
+    body: JSON.stringify({ system, messages: history, ...(noTools ? { toolChoice: 'none' } : {}) }),
   });
   if (!r.ok || !r.body) throw new Error(`agent ${r.status}: ${(await r.text().catch(() => '')).slice(0, 300)}`);
 
@@ -156,6 +156,7 @@ async function runTool(c: ToolCall): Promise<string> {
 async function loop(id: number, c: AbortController) {
   const live = () => id === runId && !c.signal.aborted;
   let retried = false;
+  let mustAsk = false; // a tool returned NEEDS_CONFIRMATION: next turn may only speak the question
   try {
     for (let i = 0; i < MAX_ITER && live(); i++) {
       trim();
@@ -164,7 +165,7 @@ async function loop(id: number, c: AbortController) {
       try {
         // Only the first turn after a fresh request can be a skipped-act confirmation question.
         const first = history[history.length - 1]?.role === 'user' && !isAnswer(history[history.length - 1] as { content: string });
-        turn = await streamTurn(c.signal, (t) => { partial = t; }, first && !retried);
+        turn = await streamTurn(c.signal, (t) => { partial = t; }, first && !retried && !mustAsk, mustAsk);
       } catch (e) {
         if (!live()) { if (partial.trim()) history.push({ role: 'assistant', content: partial.trim() }); return; }
         throw e;
@@ -180,8 +181,12 @@ async function loop(id: number, c: AbortController) {
       if (turn.text) opts.onAgentText(turn.text);
       if (!turn.calls.length) { if (turn.text) history.push({ role: 'assistant', content: turn.text }); return; }
       const results: Msg[] = [];
+      mustAsk = false;
       for (const call of turn.calls) {
-        const content = live() ? await runTool(call) : JSON.stringify({ ok: false, error: 'cancelled: the user interrupted' });
+        const content = !live() ? JSON.stringify({ ok: false, error: 'cancelled: the user interrupted' })
+          : mustAsk ? JSON.stringify({ ok: false, error: 'skipped: waiting for the user to confirm the previous step' })
+          : await runTool(call);
+        if (content.includes('NEEDS_CONFIRMATION')) mustAsk = true;
         results.push({ role: 'tool', tool_call_id: call.id, content });
       }
       // push atomically so history never holds an assistant tool_calls message without its results

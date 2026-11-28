@@ -11,7 +11,7 @@ const MAX_SYSTEM = 40 * 1024;
 const MAX_MESSAGES = 60;
 const HEADERS_TIMEOUT_MS = 8000;
 
-async function callUpstream(model, system, messages, signal) {
+async function callUpstream(model, system, messages, signal, toolChoice) {
   const base = env('LLM_BASE_URL', 'https://api.aiand.com/v1').replace(/\/$/, '');
   const ctl = new AbortController();
   const onAbort = () => ctl.abort();
@@ -27,6 +27,7 @@ async function callUpstream(model, system, messages, signal) {
         model,
         messages: [{ role: 'system', content: system }, ...messages],
         tools: TOOL_SCHEMAS,
+        ...(toolChoice === 'none' ? { tool_choice: 'none' } : {}),
         reasoning_effort: 'none',
         max_tokens: 400,
         temperature: 0.3,
@@ -43,7 +44,7 @@ export async function POST(req) {
   if (!env('LLM_API_KEY')) return fail(500, 'LLM_API_KEY not set');
   let body;
   try { body = await req.json(); } catch { return fail(400, 'invalid JSON'); }
-  const { system, messages } = body ?? {};
+  const { system, messages, toolChoice } = body ?? {};
   if (typeof system !== 'string' || !system) return fail(400, 'system must be a non-empty string');
   if (new TextEncoder().encode(system).length > MAX_SYSTEM) return fail(413, 'system too large (max 40 KB)');
   if (!Array.isArray(messages) || !messages.length) return fail(400, 'messages must be a non-empty array');
@@ -57,7 +58,7 @@ export async function POST(req) {
   let upstream = null, lastErr = '';
   for (const model of primary === fallback ? [primary] : [primary, fallback]) {
     try {
-      upstream = await callUpstream(model, system, messages, req.signal);
+      upstream = await callUpstream(model, system, messages, req.signal, toolChoice);
       if (upstream.status < 500) break; // 2xx and 4xx are final; only 5xx retries on the fallback
       lastErr = `${upstream.status}: ${(await upstream.text().catch(() => '')).slice(0, 200)}`;
     } catch (e) {
