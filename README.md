@@ -21,10 +21,21 @@ node scripts/dev-server.mjs >> .data/dev.log 2>&1 &   # http://localhost:3030
 
 Deploy: pushing `main` deploys to Vercel. Set the same env vars there, plus a Blob store for `BLOB_READ_WRITE_TOKEN`.
 
+## Hosted voice demo
+
+Open `/hosted-demo/` on Vercel or at `http://localhost:3030/hosted-demo/`. Paste a public HTTPS URL, enter the demo access code, and open the site. Then click the microphone in Chrome and allow microphone access. Typed commands use the same assistant.
+
+The demo shows a Browserbase Live View with the Perxona avatar rendered by the host page. The agent reads and operates the selected site's live DOM through Playwright. Visitors can ask it to read, navigate, search, open menus, or use display controls. Each browser opens with a fresh profile, stays on the selected domain, and expires after 10 minutes. Pages that block cloud browsers may fail to load.
+
+Set `BROWSERBASE_API_KEY` and `HOSTED_DEMO_ACCESS_CODE` on Vercel, together with the existing LLM, Perxona, and ElevenLabs settings. The Browserbase project must support [persistent sessions with `keepAlive`](https://docs.browserbase.com/reference/api/create-a-session). Set `BROWSERBASE_PROJECT_ID` if the API key does not select the project. Add the Vercel hostname to the Perxona publishable key's allowlist. The demo is for public sites with the presenter sharing their screen, or invited testers with the access code.
+
+For a live demo, ask a judge for a public page. Use their request to navigate it by voice, then ask the assistant to read something from the resulting page. The embedded browser visibly changes when the assistant acts.
+
 ## Tests
 
 | Script | What it checks |
 |---|---|
+| `scripts/e2e-hosted.mjs` | Hosted browser controls and UI with simulated voice input and cloud services |
 | `scripts/e2e-dom.mjs` | DOM action layer on the demo: reveal, act, confirmation guard |
 | `scripts/e2e-agent.mjs` | 6 demo commands end to end against the live LLM |
 | `scripts/e2e-zero.mjs` | Zero-config manifest resolution: URL, site key, passive scan |

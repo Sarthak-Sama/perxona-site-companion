@@ -5,3 +5,6 @@ node_modules
 .data
 .claude/worktrees
 public/demo-zero/
+
+# Built from sdk/src/hosted.ts during deployment
+/public/hosted-demo/app.js
