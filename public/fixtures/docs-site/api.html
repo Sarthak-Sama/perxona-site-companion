@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API reference · Lumen Docs</title>
+<link rel="stylesheet" href="/fixtures/docs-site/docs.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="logo" href="/fixtures/docs-site/">Lumen Docs</a>
+  <nav class="site-nav">
+    <a href="/fixtures/docs-site/">Getting started</a>
+    <a href="/fixtures/docs-site/api.html" class="current">API reference</a>
+    <a href="/fixtures/docs-site/faq.html">FAQ</a>
+  </nav>
+  <span class="spacer"></span>
+  <button class="search-btn" type="button"><span class="ico">&#128269;</span> Search</button>
+  <button class="nav-toggle" type="button" aria-label="Menu">&#9776;</button>
+</header>
+<dialog id="search-dialog" class="search-dialog">
+  <form method="dialog" class="search-form">
+    <h2>Search the docs</h2>
+    <input type="search" placeholder="Search the docs" aria-label="Search the docs" class="search-input">
+    <ul class="search-results">
+      <li><a href="/fixtures/docs-site/">Install the CLI</a></li>
+      <li><a href="/fixtures/docs-site/api.html">Authentication endpoints</a></li>
+      <li><a href="/fixtures/docs-site/faq.html">Refund policy</a></li>
+    </ul>
+    <button type="button" class="dialog-close">Close</button>
+  </form>
+</dialog>
+<main>
+<h1>API reference</h1>
+<p class="lead">All requests use HTTPS and a bearer token.</p>
+<table>
+<thead><tr><th>Endpoint</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>POST /v1/events</code></td><td>Ingest one event.</td></tr>
+<tr><td><code>GET /v1/dashboards</code></td><td>List dashboards.</td></tr>
+<tr><td><code>DELETE /v1/events/:id</code></td><td>Remove an event.</td></tr>
+</tbody></table>
+<h2>Rate limits</h2>
+<p>The default limit is 600 requests per minute per token. Contact support to raise it.</p>
+</main>
+<footer class="site-footer">&copy; 2026 Lumen Labs</footer>
+<script src="/fixtures/docs-site/docs.js"></script>
+<script src="/sdk/operator.js" data-manifest="/fixtures/docs-site/manifest.json" async></script>
+</body>
+</html>

@@ -62,6 +62,7 @@ export function resolveRegion(target: string): Element | null {
     // An accordion trigger or tab → read its panel instead.
     const ctl = el.getAttribute('aria-controls') || el.getAttribute('data-target')?.replace(/^#/, '');
     const panel = ctl ? document.getElementById(ctl) : null;
+    if (!panel && el.tagName === 'SUMMARY') return el.parentElement || el; // an FAQ question: read its whole <details>
     return panel || el;
   }
   let best: Element | null = null; let bestScore = 0;
@@ -71,6 +72,7 @@ export function resolveRegion(target: string): Element | null {
     if (s > bestScore) { bestScore = s; best = h; }
   }
   if (!best || bestScore < 1.5) return null;
+  if (best.tagName === 'SUMMARY') return best.parentElement || best;
   return best.matches('[aria-label]') && !best.matches('h1,h2,h3,h4') ? best : best.closest('section, [role=region], [role=tabpanel], [role=dialog], fieldset, table, .card, div') || best;
 }
 

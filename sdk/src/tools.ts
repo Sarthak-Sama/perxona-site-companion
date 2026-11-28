@@ -3,7 +3,7 @@ import { state, sleep, clean } from './state';
 import { snapshot, labelOf, idOf, mainRoot, currentRoute, isVisible } from './dom/snapshot';
 import { resolve, resolveRegion, search, searchViews, controlById } from './dom/resolve';
 import { findView, topViews, childViews, controlsOfView, viewOfControl } from './dom/views';
-import { reveal, navigate } from './dom/reveal';
+import { reveal, navigate, revealMissing } from './dom/reveal';
 import { act as doAct } from './dom/act';
 import { spotlight, confirmChip, dismissChip } from './dom/spotlight';
 import { isDanger, hasFreshYes, requestConfirmation, consumeYes, noteUserYes, noteUserNo } from './dom/guard';
@@ -71,8 +71,14 @@ async function actCore({ target, action, value, confirmed }: Step, pace = 600): 
   const c = controlById(target);
   if (c?.recipe?.length && action === 'click') return tools.run_recipe({ id: c.id, confirmed });
   let el = resolve(target);
-  if (!el) return notFound(target);
-  const opened = await reveal(el);
+  const opened: string[] = [];
+  if (!el) {
+    // Not in the DOM (conditionally rendered): replay the manifest view path to open it, then re-resolve.
+    const m = await revealMissing(target);
+    if (!m) return notFound(target);
+    el = m.el; opened.push(...m.opened);
+  }
+  opened.push(...(await reveal(el)));
   if (action !== 'highlight' && !isVisible(el)) {
     // ARIA reveal didn't work: replay the recorded opener path of the control's view.
     const ctl = c ?? controlById(el.getAttribute('data-op') ?? '');

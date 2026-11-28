@@ -1,6 +1,6 @@
 {
   "buildCommand": "npm run build",
   "outputDirectory": "public",
-  "rewrites": [{ "source": "/m/:id.json", "destination": "/api/manifest?id=:id" }],
+  "rewrites": [{ "source": "/m/:id.json", "destination": "/api/manifest?id=:id" }, { "source": "/fixtures/shop-admin/:path((?!.*\\.).+)", "destination": "/fixtures/shop-admin/index.html" }],
   "headers": [{ "source": "/sdk/(.*)", "headers": [{ "key": "Access-Control-Allow-Origin", "value": "*" }, { "key": "Cache-Control", "value": "public, max-age=60" }] }]
 }
