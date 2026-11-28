@@ -1,58 +1,202 @@
-// ElevenLabs Agent in TEXT-ONLY mode: we send transcripts, get text replies + client tool calls.
-import { Conversation } from '@elevenlabs/client';
+// Our own agent loop: OpenAI-style chat (DeepSeek via POST {api}/api/agent, SSE) with client-side tool execution.
+// History lives here. The system prompt is built once in configure() and never changes, so the provider's prefix cache hits;
+// dynamic state (page route, context notes) rides in the latest user message.
+import * as tts from './ttsQueue';
 import { state } from '../state';
 
-type Conv = Awaited<ReturnType<typeof Conversation.startSession>>;
+type ToolFns = Record<string, (p: any) => Promise<string>>;
 type Opts = {
   api: string; prompt: string; firstMessage: string;
-  clientTools: Record<string, (p: any) => Promise<string>>;
+  clientTools: ToolFns;
+  /** Full assistant text when an LLM turn ends (non-empty only). */
   onAgentText: (t: string) => void;
+  /** Each complete sentence as soon as it ends (for TTS); `full` is the turn's text so far (for captions). */
+  onAgentDelta?: (sentence: string, full: string) => void;
+  /** The whole run (all LLM turns and tool calls) finished, errored or was aborted. */
+  onDone?: () => void;
+  /** Optional page note (e.g. current route); added to a user message only when it changed. */
+  pageNote?: () => string;
   onStatus: (s: string) => void;
   onError: (e: string) => void;
 };
+type ToolCall = { id: string; type: 'function'; function: { name: string; arguments: string } };
+type Msg =
+  | { role: 'user'; content: string }
+  | { role: 'assistant'; content: string | null; tool_calls?: ToolCall[] }
+  | { role: 'tool'; tool_call_id: string; content: string };
 
-let conv: Conv | null = null;
-let starting: Promise<Conv> | null = null;
+const MAX_ITER = 8;
+const TRIM_AT = 40;   // trim lazily (in blocks) so the message prefix stays stable between trims
+const KEEP = 30;
+
 let opts: Opts;
-let greeted = false;
+let system = '';
+let history: Msg[] = [];
+let pending: string[] = [];
+let lastPageNote = '';
+let ctl: AbortController | null = null;
+let runId = 0;
+let running: Promise<void> = Promise.resolve();
 
-export function configure(o: Opts) { opts = o; }
-
-async function connect(): Promise<Conv> {
-  if (conv?.isOpen()) return conv;
-  if (starting) return starting;
-  starting = (async () => {
-    const r = await fetch(`${opts.api}/api/agent-session`);
-    if (!r.ok) throw new Error(`agent-session ${r.status}: ${await r.text()}`);
-    const { signedUrl } = await r.json();
-    const c = await Conversation.startSession({
-      signedUrl,
-      textOnly: true,
-      overrides: {
-        agent: { prompt: { prompt: opts.prompt }, firstMessage: greeted ? '' : opts.firstMessage, language: 'en' },
-        conversation: { textOnly: true },
-      },
-      clientTools: opts.clientTools,
-      onMessage: (m: { source: string; message: string }) => { if (m.source === 'ai' && m.message?.trim()) opts.onAgentText(m.message); },
-      onStatusChange: ({ status }: { status: string }) => opts.onStatus(status),
-      onError: (msg: string, ctx?: unknown) => { state.log('[agent] error', msg, ctx); opts.onError(msg); },
-      onDisconnect: (d: unknown) => { state.log('[agent] disconnected', d); conv = null; },
-    } as any);
-    greeted = true;
-    conv = c;
-    return c;
-  })();
-  try { return await starting; } finally { starting = null; }
+export function configure(o: Opts) {
+  opts = o;
+  system = o.prompt; // built once; never rebuilt per request
+  history = []; pending = []; lastPageNote = '';
 }
 
-export const start = () => connect();
+/** Drop the oldest messages, always cutting at a user message so tool-call/tool-result pairs stay intact. */
+function trim() {
+  if (history.length <= TRIM_AT) return;
+  let i = history.length - KEEP;
+  while (i < history.length && history[i].role !== 'user') i++;
+  if (i < history.length) history = history.slice(i);
+}
+
+/** Sentence chunker: emits a sentence once its terminator is followed by whitespace (or on flush). */
+function makeChunker(emit: (s: string) => void) {
+  let buf = '';
+  const re = /[.!?。！？]+["')\]]*(\s+|$)/g;
+  const drain = (final: boolean) => {
+    for (;;) {
+      re.lastIndex = 0;
+      let cut = -1, m: RegExpExecArray | null;
+      while ((m = re.exec(buf))) {
+        const end = m.index + m[0].length;
+        if (m[1] === '' && !final) break; // terminator at the very end: wait for the next token
+        cut = end; break;
+      }
+      if (cut < 0) break;
+      const s = buf.slice(0, cut).trim();
+      buf = buf.slice(cut);
+      if (s) emit(s);
+    }
+    if (final) { const s = buf.trim(); buf = ''; if (s) emit(s); }
+  };
+  return { push: (t: string) => { buf += t; drain(false); }, flush: () => drain(true) };
+}
+
+type Turn = { text: string; calls: ToolCall[] };
+
+async function streamTurn(signal: AbortSignal, onText: (full: string) => void): Promise<Turn> {
+  const r = await fetch(`${opts.api}/api/agent`, {
+    method: 'POST', signal,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ system, messages: history }),
+  });
+  if (!r.ok || !r.body) throw new Error(`agent ${r.status}: ${(await r.text().catch(() => '')).slice(0, 300)}`);
+
+  let text = '';
+  const calls: ToolCall[] = [];
+  const chunker = makeChunker((s) => opts.onAgentDelta?.(s, text));
+  const reader = r.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  const handle = (line: string) => {
+    if (!line.startsWith('data:')) return;
+    const data = line.slice(5).trim();
+    if (!data || data === '[DONE]') return;
+    let j: any;
+    try { j = JSON.parse(data); } catch { return; }
+    if (j.error) throw new Error(typeof j.error === 'string' ? j.error : j.error.message ?? 'LLM error');
+    const d = j.choices?.[0]?.delta;
+    if (!d) return;
+    if (typeof d.content === 'string' && d.content) {
+      text += d.content;
+      onText(text);
+      chunker.push(d.content);
+    }
+    for (const tc of d.tool_calls ?? []) {
+      chunker.flush(); // text is over once tool calls start: speak the last sentence now
+      const idx: number = tc.index ?? (tc.id ? calls.length : Math.max(0, calls.length - 1));
+      const c = (calls[idx] ??= { id: '', type: 'function', function: { name: '', arguments: '' } });
+      if (tc.id) c.id = tc.id;
+      if (tc.function?.name) c.function.name += tc.function.name;
+      if (typeof tc.function?.arguments === 'string') c.function.arguments += tc.function.arguments;
+    }
+  };
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let nl: number;
+      while ((nl = buf.indexOf('\n')) >= 0) { handle(buf.slice(0, nl).trim()); buf = buf.slice(nl + 1); }
+    }
+    if (buf.trim()) handle(buf.trim());
+  } finally { try { reader.releaseLock(); } catch {} }
+  chunker.flush();
+  const done = calls.filter(Boolean).map((c, i) => ({ ...c, id: c.id || `call_${Date.now()}_${i}` }));
+  return { text: text.trim(), calls: done };
+}
+
+async function runTool(c: ToolCall): Promise<string> {
+  const fn = opts.clientTools[c.function.name];
+  if (!fn) return JSON.stringify({ ok: false, error: `Unknown tool "${c.function.name}"` });
+  let args: any = {};
+  try { if (c.function.arguments.trim()) args = JSON.parse(c.function.arguments); }
+  catch { return JSON.stringify({ ok: false, error: 'Tool arguments were not valid JSON.' }); }
+  try { return await fn(args); } catch (e) { return JSON.stringify({ ok: false, error: (e as Error).message }); }
+}
+
+async function loop(id: number, c: AbortController) {
+  const live = () => id === runId && !c.signal.aborted;
+  try {
+    for (let i = 0; i < MAX_ITER && live(); i++) {
+      trim();
+      let turn: Turn;
+      let partial = '';
+      try {
+        turn = await streamTurn(c.signal, (t) => { partial = t; });
+      } catch (e) {
+        if (!live()) { if (partial.trim()) history.push({ role: 'assistant', content: partial.trim() }); return; }
+        throw e;
+      }
+      if (!live()) { if (turn.text) history.push({ role: 'assistant', content: turn.text }); return; }
+      if (turn.text) opts.onAgentText(turn.text);
+      if (!turn.calls.length) { if (turn.text) history.push({ role: 'assistant', content: turn.text }); return; }
+      const results: Msg[] = [];
+      for (const call of turn.calls) {
+        const content = live() ? await runTool(call) : JSON.stringify({ ok: false, error: 'cancelled: the user interrupted' });
+        results.push({ role: 'tool', tool_call_id: call.id, content });
+      }
+      // push atomically so history never holds an assistant tool_calls message without its results
+      history.push({ role: 'assistant', content: turn.text || null, tool_calls: turn.calls }, ...results);
+    }
+    if (live()) opts.onError('agent stopped after too many steps');
+  } catch (e) {
+    if (live()) { state.log('[agent] error', e); opts.onError((e as Error).message); }
+  } finally {
+    if (id === runId) opts.onDone?.();
+  }
+}
+
+export async function start() {
+  opts.onStatus('connected');
+  history.push({ role: 'assistant', content: opts.firstMessage });
+  opts.onAgentText(opts.firstMessage);
+  tts.say(opts.firstMessage);
+}
 
 export async function send(text: string) {
-  const c = await connect();
-  c.sendUserMessage(text);
+  abort();
+  await running.catch(() => {});
+  const notes = pending.splice(0);
+  const page = opts.pageNote?.() ?? '';
+  if (page && page !== lastPageNote) { notes.push(`current page: ${page}`); lastPageNote = page; }
+  const content = [...notes.map((n) => `[context] ${n}`), text].join('\n');
+  history.push({ role: 'user', content });
+  const c = (ctl = new AbortController());
+  const id = ++runId;
+  running = loop(id, c);
 }
-export async function context(text: string) {
-  if (conv?.isOpen()) conv.sendContextualUpdate(text);
+
+/** Queue a note for the model; it rides along with the next user message (keeps the cached prefix intact). */
+export async function context(text: string) { if (text.trim()) pending.push(text.trim()); }
+export function activity() {}
+
+/** Barge-in: cancel the in-flight request and any pending tool loop. */
+export function abort() {
+  runId++; // detach the old run so its late results/errors are ignored
+  ctl?.abort(); ctl = null;
 }
-export function activity() { try { conv?.sendUserActivity(); } catch {} }
-export async function stop() { await conv?.endSession(); conv = null; }
+export async function stop() { abort(); await running.catch(() => {}); }

@@ -9,6 +9,7 @@ import { clientTools, hooks, tools } from './tools';
 import { buildPrompt, FIRST_MESSAGE } from './prompt';
 import { YES_RE, NO_RE, hasPending, noteUserYes, noteUserNo } from './dom/guard';
 import { dismissChip } from './dom/spotlight';
+import { currentRoute } from './dom/snapshot';
 import * as dom from './dom/snapshot';
 import { resolve, search } from './dom/resolve';
 import { reveal } from './dom/reveal';
@@ -89,16 +90,21 @@ async function boot() {
     prompt: buildPrompt(state.manifest, cfg.motions ?? []),
     firstMessage: FIRST_MESSAGE,
     clientTools: clientTools(),
+    pageNote: currentRoute,
+    // Full text of each LLM turn: caption + event (speech already went out sentence by sentence via onAgentDelta).
     onAgentText: (raw) => {
-      const t = cleanCues(raw);
       window.dispatchEvent(new CustomEvent('pxo:agent', { detail: raw }));
-      clearTimeout(fillerTimer);
-      setBusy(false);
-      ui.caption(tts.stripCues(t));
-      tts.say(t);
+      ui.caption(tts.stripCues(cleanCues(raw)));
     },
+    onAgentDelta: (sentence, full) => {
+      window.dispatchEvent(new CustomEvent('pxo:delta', { detail: sentence }));
+      clearTimeout(fillerTimer);
+      ui.caption(tts.stripCues(cleanCues(full)));
+      tts.say(cleanCues(sentence));
+    },
+    onDone: () => { clearTimeout(fillerTimer); setBusy(false); },
     onStatus: (s) => { if (s === 'connecting') ui.setState('connecting'); if (s === 'connected') ui.setState(stt.isOn() ? 'listening' : 'idle'); },
-    onError: (e) => ui.activity(`⚠️ ${e}`),
+    onError: (e) => { clearTimeout(fillerTimer); setBusy(false); ui.activity(`⚠️ ${e}`); },
   });
   hooks.onToolStart = (name, p) => { setBusy(true); ui.activity(TOOL_LABEL[name]?.(p ?? {}) ?? name); };
   hooks.onToolEnd = (n, res, params, ms) => { window.dispatchEvent(new CustomEvent('pxo:tool', { detail: { name: n, params, ms, res } })); if (res.includes('NEEDS_CONFIRMATION')) ui.activity('✋ Waiting for your OK'); };
@@ -121,7 +127,7 @@ async function boot() {
       if (hasPending() && YES_RE.test(t) && !NO_RE.test(t)) noteUserYes();
       else if (hasPending() && NO_RE.test(t)) { noteUserNo(); dismissChip(); }
     }
-    if (presenter.talking) tts.interrupt(); // barge-in
+    if (busy || presenter.talking) { agent.abort(); tts.interrupt(); } // barge-in: cancel the in-flight LLM turn and queued speech
     ui.caption('…', t);
     ui.activity('');
     setBusy(true);

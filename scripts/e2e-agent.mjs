@@ -1,8 +1,8 @@
 // Live e2e: real ElevenLabs agent drives the demo site via PerxonaOperator.send().
-// Usage: (dev server on :3030 with .env.local)  node scripts/e2e-agent.mjs [1 2 ...]   (optional command numbers)
+// Usage: (dev server on $E2E_PORT, default 3030, with .env.local)  node scripts/e2e-agent.mjs [1 2 ...]   (optional command numbers)
 import { chromium } from 'playwright';
 
-const BASE = process.env.BASE || 'http://localhost:3030/demo/?pxo-debug#/home';
+const BASE = process.env.BASE || `http://localhost:${process.env.E2E_PORT || 3030}/demo/?pxo-debug#/home`;
 const SETTLE_MS = +process.env.SETTLE_MS || 4500;
 const MAX_MS = +process.env.MAX_MS || 60000;
 const only = process.argv.slice(2).map(Number);
@@ -19,6 +19,7 @@ async function open() {
   await page.addInitScript(() => {
     window.__ev = [];
     window.addEventListener('pxo:agent', (e) => window.__ev.push({ k: 'agent', t: performance.now(), text: e.detail }));
+    window.addEventListener('pxo:delta', (e) => window.__ev.push({ k: 'delta', t: performance.now(), text: e.detail }));
     window.addEventListener('pxo:tool', (e) => window.__ev.push({ k: 'tool', t: performance.now(), ...e.detail }));
   });
   await page.goto(BASE);
@@ -46,11 +47,13 @@ async function say(s, text) {
   }
   const tools = evs.filter((e) => e.k === 'tool').map((e) => ({ name: e.name, params: e.params, ms: e.ms, at: Math.round(e.t - t0), res: String(e.res).slice(0, 160) }));
   const replies = evs.filter((e) => e.k === 'agent').map((e) => ({ text: e.text, at: Math.round(e.t - t0) }));
-  const info = { text, replies, tools, firstReply: replies[0]?.at ?? null, lastTool: tools.at(-1)?.at ?? null, timedOut: Date.now() - t_start >= MAX_MS };
+  const deltas = evs.filter((e) => e.k === 'delta').map((e) => ({ text: e.text, at: Math.round(e.t - t0) }));
+  const info = { text, replies, tools, firstReply: deltas[0]?.at ?? replies[0]?.at ?? null, lastTool: tools.at(-1)?.at ?? null, timedOut: Date.now() - t_start >= MAX_MS };
   console.log(`  > "${text}"`);
   for (const t of tools) console.log(`    tool ${t.name} ${JSON.stringify(t.params)} ${t.ms}ms @${t.at}ms -> ${t.res.slice(0, 90)}`);
-  for (const r of replies) console.log(`    agent @${r.at}ms: ${r.text}`);
-  console.log(`    latency: first reply ${info.firstReply ?? '-'}ms, last tool ${info.lastTool ?? '-'}ms${info.timedOut ? ' (TIMED OUT)' : ''}`);
+  for (const d of deltas) console.log(`    speak @${d.at}ms: ${d.text}`);
+  for (const r of replies) console.log(`    agent(turn end) @${r.at}ms: ${r.text}`);
+  console.log(`    latency: first spoken sentence ${info.firstReply ?? '-'}ms, last tool ${info.lastTool ?? '-'}ms${info.timedOut ? ' (TIMED OUT)' : ''}`);
   return info;
 }
 

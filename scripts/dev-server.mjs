@@ -28,10 +28,14 @@ createServer(async (req, res) => {
       if (!handler) { res.writeHead(405).end(); return; }
       const chunks = [];
       for await (const c of req) chunks.push(c);
-      const request = new Request(url, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks) });
+      const ctl = new AbortController();
+      res.on('close', () => { if (!res.writableFinished) ctl.abort(); }); // client went away (barge-in): cancel upstream
+      const request = new Request(url, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), signal: ctl.signal });
       const response = await handler(request);
       res.writeHead(response.status, Object.fromEntries(response.headers));
-      res.end(Buffer.from(await response.arrayBuffer()));
+      // Stream chunks as they arrive (SSE); don't buffer the whole body.
+      if (response.body) { try { for await (const c of response.body) res.write(c); } catch (e) { if (!ctl.signal.aborted) throw e; } }
+      res.end();
       return;
     }
     let p = normalize(decodeURIComponent(url.pathname));

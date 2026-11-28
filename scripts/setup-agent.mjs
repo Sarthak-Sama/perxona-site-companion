@@ -1,3 +1,5 @@
+// LEGACY: the site operator now runs its own agent loop (api/agent.js + sdk/src/voice/agent.ts); ElevenLabs is used for TTS only.
+// This script is kept for reference and is no longer needed. Tool schemas now live in lib/tool-schemas.js.
 // Creates the ElevenLabs agent + 6 client tools. Usage: npm run setup-agent   (reads .env.local)
 // Re-running creates fresh tools/agent and rewrites ELEVENLABS_AGENT_ID in .env.local.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';

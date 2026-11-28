@@ -47,7 +47,11 @@ export function say(text: string) {
   const g = gen;
   for (const line of splitLines(text)) {
     const plain = stripCues(line);
-    if (!plain) continue;
+    if (!plain) { // cue-only chunk (e.g. a trailing "[MOTION wave:1]"): just play the gesture in order
+      const id = line.match(/\[MOTION ([^\s:\]]+)/)?.[1];
+      if (id) chain = chain.then(() => (g === gen ? presenter.playMotion(id).catch(() => {}) : undefined));
+      continue;
+    }
     const audio = mode === 'eleven' ? fetchTts(plain) : null;
     audio?.catch(() => {});
     chain = chain.then(async () => {
