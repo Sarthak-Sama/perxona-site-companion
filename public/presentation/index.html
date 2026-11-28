@@ -1,0 +1,730 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Perxona: your site, operated by voice</title>
+<meta name="description" content="How Perxona works, in plain words: a voice companion that finds buried settings on any website and does them for the visitor.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230A84FF'/%3E%3Ccircle cx='12' cy='14' r='2' fill='%23fff'/%3E%3Ccircle cx='20' cy='14' r='2' fill='%23fff'/%3E%3Cpath d='M11 20q5 4 10 0' stroke='%23fff' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/presentation/presentation.css">
+</head>
+<body>
+
+<!-- shared drawing defs -->
+<svg class="defs" aria-hidden="true" focusable="false">
+  <defs>
+    <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="6" height="6" fill="var(--surface)"/>
+      <line x1="0" y1="0" x2="0" y2="6" stroke="var(--ink3)" stroke-width="1.4"/>
+    </pattern>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M1.5 1.5 8.5 5 1.5 8.5" fill="none" stroke="var(--ink2)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arrA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M1.5 1.5 8.5 5 1.5 8.5" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <!-- companion avatar, 100 x 120 box. av-base has no mouth. -->
+    <g id="av-base">
+      <rect class="av-neck" x="43" y="66" width="14" height="22" rx="6"/>
+      <path class="av-body" d="M8 120c0-28 19-40 42-40s42 12 42 40z"/>
+      <ellipse class="av-head" cx="50" cy="42" rx="25" ry="29"/>
+      <path class="av-hair" d="M24 41C21 18 35 8 51 8c16 0 26 11 25 33-9-3-16-10-19-18-9 10-20 16-33 18z"/>
+      <circle class="av-eye" cx="40" cy="47" r="2.4"/>
+      <circle class="av-eye" cx="60" cy="47" r="2.4"/>
+    </g>
+    <g id="av"><use href="#av-base"/><path class="av-mouth" d="M43 59q7 5 14 0"/></g>
+  </defs>
+</svg>
+
+<div class="bar" aria-hidden="true"><i id="bar"></i></div>
+<header class="top">
+  <a class="mark" href="#title" aria-label="Perxona, back to start"><svg viewBox="0 0 100 120" aria-hidden="true"><use href="#av"/></svg>Perxona</a>
+  <div class="here" id="here" aria-live="off">1 / 13</div>
+</header>
+<nav class="rail" id="rail" aria-label="Sections"></nav>
+
+<main id="deck">
+
+<!-- 1 TITLE -->
+<section class="stop" id="title" data-n="1" data-title="Title">
+  <div class="wrap">
+    <h1>Your site,<br>operated by voice.</h1>
+    <p class="lede">Perxona is a companion that lives on your website. A visitor says what they want. It finds the setting, clicks through, and does it.</p>
+    <div class="t-art">
+      <svg class="fig" viewBox="0 0 800 450" role="img" aria-label="A website with a floating companion avatar. A visitor asks to switch billing to annual and the companion confirms.">
+        <rect class="box" x="1" y="1" width="798" height="440" rx="18"/>
+        <line class="ln2" x1="1" y1="44" x2="799" y2="44"/>
+        <circle class="ln" cx="24" cy="22" r="5"/><circle class="ln" cx="42" cy="22" r="5"/><circle class="ln" cx="60" cy="22" r="5"/>
+        <rect class="soft" x="110" y="11" width="380" height="22" rx="11"/>
+        <text class="t3" x="130" y="26" font-size="12">app.example.com/settings/billing</text>
+        <line class="ln2" x1="176" y1="44" x2="176" y2="441"/>
+        <rect class="skel" x="24" y="72" width="104" height="10" rx="5"/><rect class="skel" x="24" y="100" width="80" height="10" rx="5"/>
+        <rect class="skel" x="24" y="128" width="92" height="10" rx="5"/><rect class="skel" x="24" y="156" width="70" height="10" rx="5"/>
+        <rect class="skel" x="204" y="72" width="170" height="14" rx="7"/>
+        <rect class="soft" x="204" y="104" width="570" height="160" rx="14"/>
+        <text x="230" y="140" font-size="17" font-weight="600">Billing cycle</text>
+        <text class="t2" x="230" y="162" font-size="13">Choose how often you pay.</text>
+        <rect class="soft" x="230" y="180" width="208" height="42" rx="21" style="fill:var(--bg)"/>
+        <rect class="box seg-thumb" x="234" y="184" width="98" height="34" rx="17" style="stroke:var(--line)"/>
+        <text class="seg-m" x="283" y="206" font-size="14" text-anchor="middle" font-weight="500">Monthly</text>
+        <text class="seg-a" x="385" y="206" font-size="14" text-anchor="middle" font-weight="500">Annual</text>
+        <rect class="skel" x="204" y="290" width="570" height="46" rx="12"/>
+        <rect class="skel" x="204" y="350" width="400" height="10" rx="5"/>
+        <!-- visitor voice chip -->
+        <g>
+          <rect class="box" x="204" y="378" width="268" height="44" rx="22"/>
+          <g class="accf">
+            <rect class="wavebar" x="224" y="392" width="3.5" height="16" rx="1.7" style="animation-delay:0s"/>
+            <rect class="wavebar" x="233" y="388" width="3.5" height="24" rx="1.7" style="animation-delay:.15s"/>
+            <rect class="wavebar" x="242" y="393" width="3.5" height="14" rx="1.7" style="animation-delay:.3s"/>
+            <rect class="wavebar" x="251" y="386" width="3.5" height="28" rx="1.7" style="animation-delay:.45s"/>
+          </g>
+          <text x="270" y="405" font-size="15">&#8220;Switch billing to annual&#8221;</text>
+        </g>
+        <!-- companion floating over the page -->
+        <g transform="translate(590,236)">
+          <g class="float">
+            <ellipse class="av-halo" cx="85" cy="212" rx="70" ry="9"/>
+            <circle class="av-halo" cx="85" cy="82" r="112" style="opacity:.18"/>
+            <g transform="translate(0,0) scale(1.7)"><use href="#av"/></g>
+          </g>
+        </g>
+        <g class="pop" style="--d:2600">
+          <rect class="box" x="396" y="268" width="184" height="40" rx="20"/>
+          <path d="M576 280l24 12-26 4z" style="fill:var(--surface);stroke:none"/>
+          <text x="488" y="293" font-size="14" text-anchor="middle">Billing is now annual.</text>
+        </g>
+      </svg>
+    </div>
+    <p class="hint">Press <kbd>&darr;</kbd> or <kbd>Page Down</kbd> to move on.</p>
+  </div>
+</section>
+
+<!-- 2 PROBLEM -->
+<section class="stop alt" id="problem" data-n="2" data-title="The problem">
+  <div class="wrap split">
+    <div>
+      <h2>The setting is in there somewhere.</h2>
+      <p class="lede">Settings hide inside tabs, inside accordions, inside modals. Unblocking one person can take ten clicks, <b>if you know the way.</b></p>
+      <div class="count" aria-live="off"><b id="count">0</b><span>clicks to unblock one person</span></div>
+    </div>
+    <svg class="fig" id="maze" viewBox="0 0 560 440" role="img" aria-label="Nested panels: a settings page, a Privacy tab, a Safety accordion and a Blocked accounts dialog. A click path winds through ten clicks to reach the Unblock button.">
+      <g class="nest" style="--d:0">
+        <rect class="box" x="2" y="2" width="556" height="436" rx="18"/>
+        <line class="ln2" x1="2" y1="58" x2="558" y2="58"/>
+        <text class="t2" x="28" y="36" font-size="14">General</text>
+        <text x="122" y="36" font-size="14" font-weight="600">Privacy</text>
+        <line class="acc" x1="116" y1="57" x2="182" y2="57"/>
+        <text class="t2" x="214" y="36" font-size="14">Billing</text>
+        <text class="t2" x="290" y="36" font-size="14">Team</text>
+        <circle class="ln" cx="528" cy="32" r="8"/><circle class="ln" cx="528" cy="32" r="3"/>
+      </g>
+      <g class="nest" style="--d:350">
+        <rect class="soft" x="24" y="72" width="512" height="38" rx="10"/>
+        <text class="t2" x="44" y="96" font-size="14">Notifications</text>
+        <path class="ln" d="M508 88l6 6 6-6"/>
+        <rect class="soft" x="24" y="118" width="512" height="38" rx="10" style="stroke:var(--accent)"/>
+        <text x="44" y="142" font-size="14" font-weight="600">Safety</text>
+        <path class="acc" d="M508 146l6-6 6 6" style="stroke-width:1.2"/>
+        <rect class="box" x="36" y="164" width="488" height="262" rx="14"/>
+      </g>
+      <g class="nest" style="--d:700">
+        <rect class="soft" x="52" y="178" width="432" height="34" rx="9"/>
+        <text x="68" y="200" font-size="14">Blocked accounts</text>
+        <path class="ln" d="M460 190l6 6-6 6"/>
+      </g>
+      <g class="nest" style="--d:1050">
+        <rect class="ln2" x="108" y="232" width="360" height="190" rx="14" style="fill:var(--line2)"/>
+        <rect class="box" x="100" y="224" width="360" height="190" rx="14" style="stroke:var(--ink2)"/>
+        <text x="120" y="250" font-size="14" font-weight="600">Blocked accounts</text>
+        <path class="ln" d="M432 240l10 10m0-10l-10 10"/>
+        <rect class="soft" x="120" y="262" width="320" height="26" rx="8"/>
+        <text class="t3" x="134" y="280" font-size="12">Search</text>
+        <text x="124" y="322" font-size="14">Kenji</text>
+        <rect class="hatch" x="346" y="304" width="84" height="26" rx="13"/>
+        <rect class="box" x="352" y="308" width="72" height="18" rx="9" style="stroke:none"/>
+        <text x="388" y="321" font-size="12" text-anchor="middle" font-weight="500">Unblock</text>
+        <line class="ln2" x1="120" y1="340" x2="440" y2="340"/>
+        <text class="t2" x="124" y="362" font-size="14">Aiko</text>
+        <line class="ln2" x1="120" y1="376" x2="440" y2="376"/>
+        <text class="t2" x="124" y="398" font-size="14">Remy</text>
+      </g>
+      <path id="mazePath" class="acc maze-path" d="M528 47L92 47L150 90L190 47L110 137L200 195L260 387L260 351L260 315L442 317" style="stroke-width:1.5"/>
+      <g id="mazeDots"></g>
+    </svg>
+  </div>
+</section>
+
+<!-- 3 IDEA -->
+<section class="stop" id="idea" data-n="3" data-title="The idea">
+  <div class="wrap split">
+    <div>
+      <h2>One script tag. Then just ask.</h2>
+      <p class="lede">Paste a single line into your page. A visitor says &#8220;switch billing to annual&#8221; and the companion does it. If an action is risky, it asks first.</p>
+      <details class="hood"><summary>Under the hood</summary><div class="body">
+        <p>The tag loads <code>operator.js</code>, about 115 KB with the avatar loader, voice, explorer and agent loop in it.</p>
+        <p>Everything else is optional: <code>data-avatar</code>, <code>data-voice</code>, <code>data-manifest</code>, <code>data-api</code>.</p>
+      </div></details>
+    </div>
+    <div class="stack">
+      <div class="card snippet rv" style="--d:100">
+        <div class="cap">Your page</div>
+        <pre><span class="k">&lt;script</span> src="https://your-app/sdk/operator.js" async<span class="k">&gt;&lt;/script&gt;</span></pre>
+      </div>
+      <div class="card chat">
+        <div class="msg me" style="--d:900"><div class="bubble">Switch billing to annual.</div></div>
+        <div class="msg bot" style="--d:2100"><svg viewBox="0 0 100 120" aria-hidden="true"><use href="#av"/></svg><div class="bubble">Done. You&#8217;re on annual billing now.</div></div>
+        <div class="sep"></div>
+        <div class="msg me" style="--d:4300"><div class="bubble">Unblock Kenji.</div></div>
+        <div class="msg bot" style="--d:5500"><svg viewBox="0 0 100 120" aria-hidden="true"><use href="#av"/></svg><div><div class="bubble">That will unblock Kenji. Go ahead?</div><div class="chips"><span class="chip go">Confirm</span><span class="chip">Cancel</span></div></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4a SITE MAP -->
+<section class="stop alt" id="map" data-n="4" data-title="The site map">
+  <div class="wrap split">
+    <div>
+      <h2>First, it learns your site.</h2>
+      <p class="lede">Perxona keeps a map of every page, tab, accordion and dialog, and the controls inside them. So it never has to guess where a setting lives.</p>
+      <p class="pathline">To reach <b>Unblock Kenji</b> the map says: <code>Settings, Privacy, Safety, Blocked accounts</code>. The companion opens each one for you.</p>
+      <details class="hood"><summary>Under the hood</summary><div class="body">
+        <p>The map is a &#8220;site graph&#8221; (Manifest v2). Each view has a kind, a parent, and the list of opener controls to click to get there. Each control knows its view.</p>
+        <p>The agent&#8217;s prompt carries an indented outline of this tree, capped at 4 KB. The <code>site_map</code> tool opens one branch at a time.</p>
+      </div></details>
+    </div>
+    <div>
+      <svg class="fig" id="tree" viewBox="0 0 660 340" role="img" aria-label="A tree from pages to tabs to accordions to dialogs to controls, with the path to Unblock Kenji highlighted."></svg>
+      <div class="legend" aria-hidden="true"><span><i style="border-radius:3px"></i>page</span><span><i style="border-radius:6px 6px 0 0"></i>tab</span><span><i style="border-radius:2px;border-style:dashed"></i>accordion</span><span><i style="border-radius:3px;box-shadow:2px 2px 0 var(--line)"></i>dialog</span><span><i style="border-radius:9px"></i>control</span><span><i style="border-radius:9px;background:repeating-linear-gradient(45deg,var(--ink3) 0 1px,transparent 1px 4px)"></i>risky control</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 4b TWO WAYS -->
+<section class="stop" id="build" data-n="4" data-title="Two ways to build it" data-sub="1">
+  <div class="wrap">
+    <h2>Two ways to draw the map.</h2>
+    <p class="lede">Read the page&#8217;s HTML, or open it in a browser and try things. Both give the same kind of map.</p>
+    <div class="two" style="margin-top:clamp(24px,4vh,44px)">
+      <div class="card tile">
+        <svg class="fig" viewBox="0 0 320 190" role="img" aria-label="A page of HTML turns into a tree of views.">
+          <rect class="box" x="10" y="14" width="116" height="162" rx="10"/>
+          <g class="skel"><rect x="24" y="30" width="60" height="6" rx="3"/><rect x="34" y="44" width="76" height="6" rx="3"/><rect x="34" y="72" width="52" height="6" rx="3"/><rect x="44" y="100" width="64" height="6" rx="3"/><rect x="24" y="128" width="80" height="6" rx="3"/><rect x="34" y="142" width="44" height="6" rx="3"/></g>
+          <g class="accf"><rect x="34" y="58" width="68" height="6" rx="3"/><rect x="44" y="86" width="56" height="6" rx="3"/><rect x="34" y="114" width="72" height="6" rx="3"/></g>
+          <path class="arrow a" d="M138 95h38"/>
+          <g class="rv" style="--d:300">
+            <path class="ln" d="M214 95h14M228 52v86M228 52h14M228 95h14M228 138h14M278 52h12M278 138h12"/>
+            <rect class="box" x="186" y="80" width="30" height="30" rx="8"/>
+            <rect class="box" x="242" y="38" width="38" height="28" rx="7"/><rect class="box" x="242" y="81" width="38" height="28" rx="7"/><rect class="box" x="242" y="124" width="38" height="28" rx="7"/>
+            <rect class="soft" x="290" y="42" width="24" height="20" rx="6"/><rect class="soft" x="290" y="128" width="24" height="20" rx="6"/>
+          </g>
+        </svg>
+        <h3>Read the HTML</h3>
+        <p>A static crawl finds pages, tab panels, accordions and dialogs from the markup alone. No browser, no clicking. It runs on the server.</p>
+      </div>
+      <div class="card tile">
+        <svg class="fig" id="exp-fig" viewBox="0 0 320 190" role="img" aria-label="An explorer cursor clicks tabs and accordions, records what appears, restores the page, and skips the Delete account button.">
+          <rect class="box" x="8" y="8" width="206" height="174" rx="12"/>
+          <rect class="soft" x="20" y="20" width="52" height="22" rx="7"/><text x="46" y="35" font-size="11" text-anchor="middle">Tab A</text>
+          <rect class="soft" x="78" y="20" width="52" height="22" rx="7"/><text x="104" y="35" font-size="11" text-anchor="middle">Tab B</text>
+          <line class="acc tabon" x1="82" y1="44" x2="126" y2="44"/>
+          <rect class="soft" x="20" y="56" width="182" height="26" rx="8"/><text class="t2" x="32" y="73" font-size="11">Details</text><path class="ln" d="M182 66l5 5 5-5"/>
+          <rect class="accs accpanel" x="20" y="86" width="182" height="34" rx="8"/><text class="ta accpanel" x="32" y="107" font-size="11">revealed region</text>
+          <rect class="hatch" x="20" y="136" width="182" height="32" rx="9"/>
+          <rect class="box" x="30" y="142" width="124" height="20" rx="7" style="stroke:none"/>
+          <text x="92" y="156" font-size="11" text-anchor="middle" font-weight="500">Delete account</text>
+          <g class="dng-no"><circle cx="182" cy="152" r="10" style="fill:var(--surface);stroke:var(--ink);stroke-width:1.3"/><path class="ink" d="M175 159l14-14"/></g>
+          <rect class="soft" x="226" y="8" width="88" height="174" rx="12"/>
+          <text class="t2" x="270" y="30" font-size="11" text-anchor="middle">views found</text>
+          <g class="rec rec1"><rect class="box" x="236" y="42" width="68" height="24" rx="8"/><text x="270" y="58" font-size="11" text-anchor="middle">Tab B</text></g>
+          <g class="rec rec2"><rect class="box" x="236" y="72" width="68" height="24" rx="8"/><text x="270" y="88" font-size="11" text-anchor="middle">Details</text></g>
+          <text class="t3" x="270" y="160" font-size="10" text-anchor="middle">skipped: Delete</text>
+          <g class="cursor" style="transform:translate(150px,100px)"><path d="M0 0l0 16 4.5-4 3.5 8 3-1.4-3.5-7.6 6-.4z" style="fill:var(--ink);stroke:var(--bg);stroke-width:1;vector-effect:none"/></g>
+        </svg>
+        <h3>Explore it live</h3>
+        <p>An in-browser explorer opens tabs, accordions and menus, records what appears, then puts the page back. It <b style="color:var(--ink);font-weight:600">never clicks anything destructive</b>: delete, submit, pay, external links.</p>
+      </div>
+    </div>
+    <details class="hood"><summary>Under the hood</summary><div class="body">
+      <p>The crawler is <code>/api/crawl?url=</code>. The explorer runs from <code>?pxo-explore</code> or <code>PerxonaOperator.explore()</code>: it visits every same-origin route, tries openers breadth-first (depth 4, up to 400 views, about 60 s), and skips danger words, submit buttons and file inputs.</p>
+    </div></details>
+  </div>
+</section>
+
+<!-- 4c ENRICH -->
+<section class="stop alt" id="enrich" data-n="4" data-title="Meaning and storage" data-sub="2">
+  <div class="wrap split">
+    <div>
+      <h2>Then AI adds meaning.</h2>
+      <p class="lede">A model reads each view and writes down what people would actually say: keywords like &#8220;people I&#8217;ve muted&#8221; and example requests. The finished map is saved for your site, and found again automatically.</p>
+      <details class="hood"><summary>Under the hood</summary><div class="body">
+        <p><code>/api/enrich</code> makes one JSON-mode LLM call per batch of about 12 views, four in parallel (about 6 s on the demo). It skips items already enriched.</p>
+        <p>Maps are stored in Blob at <code>sites/&lt;key&gt;/latest.json</code>, where the key is the first 16 hex of <code>sha256(origin)</code>.</p>
+      </div></details>
+    </div>
+    <svg class="fig" id="enr-fig" viewBox="0 10 690 270" role="img" aria-label="A Muted words dialog gains a description, keywords and an example task, then the map is saved per site.">
+      <rect class="box" x="2" y="70" width="236" height="170" rx="16"/>
+      <text class="t3" x="22" y="98" font-size="12">dialog</text>
+      <text x="22" y="126" font-size="20" font-weight="600">Muted words</text>
+      <g class="ds" style="--d:700"><text class="t2" x="22" y="156" font-size="12.5">Hide comments containing words</text><text class="t2" x="22" y="174" font-size="12.5">you never want to see</text></g>
+      <path class="acc" d="M214 92l2.4 7.2 7.2 2.4-7.2 2.4-2.4 7.2-2.4-7.2-7.2-2.4 7.2-2.4z" style="stroke-width:1.2"/>
+      <text class="t3" x="22" y="214" font-size="12">Before: a title and a guess.</text>
+      <path class="ln" d="M240 150h30"/>
+      <g class="kw" style="--d:1200"><rect class="box" x="276" y="40" width="150" height="30" rx="15"/><text x="351" y="60" font-size="13.5" text-anchor="middle">people i&#8217;ve muted</text></g>
+      <g class="kw" style="--d:1500"><rect class="box" x="276" y="80" width="112" height="30" rx="15"/><text x="332" y="100" font-size="13.5" text-anchor="middle">hide words</text></g>
+      <g class="kw" style="--d:1800"><rect class="box" x="396" y="80" width="116" height="30" rx="15"/><text x="454" y="100" font-size="13.5" text-anchor="middle">block a word</text></g>
+      <g class="kw" style="--d:2100"><rect class="box" x="276" y="120" width="132" height="30" rx="15"/><text x="342" y="140" font-size="13.5" text-anchor="middle">filter comments</text></g>
+      <g class="kw" style="--d:2400"><rect class="box" x="416" y="120" width="86" height="30" rx="15"/><text x="459" y="140" font-size="13.5" text-anchor="middle">spoilers</text></g>
+      <g class="tk" style="--d:2900"><rect class="accs" x="276" y="176" width="226" height="34" rx="17"/><text class="ta" x="389" y="198" font-size="14" text-anchor="middle">&#8220;Mute the word spoiler&#8221;</text></g>
+      <text class="t3" x="276" y="30" font-size="12">what people say</text>
+      <text class="t3" x="276" y="232" font-size="12">an example request</text>
+      <g class="rv" style="--d:3300">
+        <path class="arrow a" d="M512 150h56"/>
+        <path class="box" d="M582 110v82c0 9 16 15 36 15s36-6 36-15v-82z" style="stroke:none"/>
+        <path class="ln" d="M582 110v82c0 9 16 15 36 15s36-6 36-15v-82"/>
+        <ellipse class="box" cx="618" cy="110" rx="36" ry="14"/>
+        <path class="ln2" d="M582 140c0 9 16 15 36 15s36-6 36-15M582 168c0 9 16 15 36 15s36-6 36-15"/>
+        <text x="618" y="244" font-size="14" text-anchor="middle" font-weight="600">Saved per site</text>
+        <text class="t2 m" x="618" y="264" font-size="11" text-anchor="middle">sites/&lt;key&gt;/latest.json</text>
+      </g>
+    </svg>
+  </div>
+</section>
+
+<!-- 5a BRAIN -->
+<section class="stop" id="brain" data-n="5" data-title="The brain">
+  <div class="wrap split">
+    <div>
+      <h2>The brain is a loop.</h2>
+      <p class="lede">You talk. Your words become text. A fast language model decides what to do, asks the page to do it, sees what happened, and answers out loud. If it needs more, it goes around again.</p>
+      <details class="hood"><summary>Under the hood</summary><div class="body">
+        <p>The model is DeepSeek V4.1 Flash through ai&amp;. <code>/api/agent</code> on Vercel is a thin streaming proxy that owns the model, tools and settings. The loop itself runs in the browser.</p>
+        <p>Each tool call runs in the page, its result goes back to the model, and the loop repeats, up to 8 laps. Speaking over it cancels the request.</p>
+      </div></details>
+    </div>
+    <svg class="fig" id="brain-fig" viewBox="0 0 640 640" role="img" aria-label="A circular loop: you speak, speech to text, DeepSeek Flash via /api/agent, tool calls in the page, result, reply. A chord from Result back to DeepSeek shows it repeats up to eight times."></svg>
+  </div>
+</section>
+
+<!-- 5b TOOLS -->
+<section class="stop alt" id="tools" data-n="5" data-title="Eight tools" data-sub="1">
+  <div class="wrap">
+    <h2>Eight tools. That&#8217;s the whole toolbox.</h2>
+    <p class="lede">The model never touches the page directly. It asks one of these, and the page answers in plain data.</p>
+    <div class="tools">
+      <div class="tool core" style="--d:0"><svg viewBox="0 0 32 32"><circle cx="14" cy="14" r="8"/><path class="a" d="M20 20l8 8"/></svg><code>find</code><p>Search every view and control by meaning, even a loose phrase like &#8220;people I&#8217;ve muted&#8221;.</p></div>
+      <div class="tool core" style="--d:70"><svg viewBox="0 0 32 32"><rect class="a" x="12" y="3" width="8" height="6" rx="2"/><rect x="3" y="22" width="8" height="6" rx="2"/><rect x="21" y="22" width="8" height="6" rx="2"/><path d="M16 9v6M7 22v-7h18v7"/></svg><code>site_map</code><p>Walk the site map one branch at a time.</p></div>
+      <div class="tool core" style="--d:140"><svg viewBox="0 0 32 32"><path d="M9 5l15 8-6.5 2L14 22z"/><path class="a" d="M22 20c2 1 3 3 3 5M26 17c3 2 4 5 4 8"/></svg><code>act</code><p>Click, toggle, fill, select or highlight one control.</p></div>
+      <div class="tool core" style="--d:210"><svg viewBox="0 0 32 32"><rect x="3" y="4" width="7" height="7" rx="2"/><rect x="3" y="13" width="7" height="7" rx="2"/><rect x="3" y="22" width="7" height="7" rx="2"/><path d="M14 7.5h14M14 16.5h14M14 25.5h14"/><path class="a" d="M4.5 7.5l1.5 1.5 3-3"/></svg><code>do_steps</code><p>A whole batch of actions in one call. Pauses at anything risky.</p></div>
+      <div class="tool core" style="--d:280"><svg viewBox="0 0 32 32"><path d="M5 7h22M5 13h22M5 19h14"/><path class="a" d="M5 25h10"/></svg><code>read</code><p>Read the visible text of a spot on the page.</p></div>
+      <div class="tool" style="--d:350"><svg viewBox="0 0 32 32"><path d="M3 16c4-7 8-10 13-10s9 3 13 10c-4 7-8 10-13 10S7 23 3 16z"/><circle class="a" cx="16" cy="16" r="4"/></svg><code>get_page</code><p>See what is on screen right now.</p></div>
+      <div class="tool" style="--d:420"><svg viewBox="0 0 32 32"><path d="M4 16h17M15 9l7 7-7 7"/><path class="a" d="M28 6v20"/></svg><code>go_to</code><p>Jump to a page or view, replaying the clicks that open it.</p></div>
+      <div class="tool" style="--d:490"><svg viewBox="0 0 32 32"><rect x="4" y="6" width="24" height="20" rx="6"/><path class="a" d="M13 11l8 5-8 5z"/></svg><code>run_recipe</code><p>Run a short script the site owner wrote for a tricky flow.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 HANDS -->
+<section class="stop" id="hands" data-n="6" data-title="Hands">
+  <div class="wrap split">
+    <div>
+      <h2>It uses the page like you would.</h2>
+      <p class="lede">Open whatever is hiding the control. Light it up so you can follow along. Do it. Check that it worked.</p>
+      <ol class="steps" id="handsSteps">
+        <li><i>1</i><div><b>Reveal</b><span>Opens the tab, accordion or dialog that hides the control.</span></div></li>
+        <li><i>2</i><div><b>Spotlight</b><span>Dims the page and rings the control, with a caption.</span></div></li>
+        <li><i>3</i><div><b>Act</b><span>Clicks, toggles or types, like a person would.</span></div></li>
+        <li><i>4</i><div><b>Verify</b><span>Reads the control&#8217;s state back before it says &#8220;done&#8221;.</span></div></li>
+      </ol>
+      <details class="hood"><summary>Under the hood</summary><div class="body">
+        <p><code>reveal()</code> opens ARIA containers. If that is not enough, <code>act</code> replays the view&#8217;s opener path from the site map.</p>
+        <p>A target is matched by id, <code>data-op</code>, map id, CSS selector, then fuzzy label.</p>
+      </div></details>
+    </div>
+    <svg class="fig" id="hands-fig" data-step="0" viewBox="0 0 560 400" role="img" aria-label="A spotlight ring travels from the Privacy tab to the Safety accordion, into the Muted words dialog, and turns on a switch.">
+      <defs>
+        <mask id="hmask"><rect width="560" height="400" fill="#fff"/><rect id="hHole" x="112" y="8" width="90" height="38" rx="10" fill="#000"/></mask>
+        <clipPath id="hclip"><rect x="1" y="1" width="558" height="398" rx="16"/></clipPath>
+      </defs>
+      <rect class="box" x="1" y="1" width="558" height="398" rx="16"/>
+      <line class="ln2" x1="1" y1="54" x2="559" y2="54"/>
+      <text x="28" y="34" font-size="14" font-weight="500">Profile</text>
+      <line class="acc tab-off" x1="24" y1="53" x2="82" y2="53"/>
+      <text x="136" y="34" font-size="14" font-weight="500">Privacy</text>
+      <line class="acc tab-on" x1="128" y1="53" x2="186" y2="53"/>
+      <text class="t2" x="236" y="34" font-size="14">Billing</text>
+      <rect class="soft" x="24" y="68" width="512" height="40" rx="10"/><text class="t2" x="44" y="93" font-size="14">Notifications</text><path class="ln" d="M508 86l6 6 6-6"/>
+      <rect class="soft" x="24" y="116" width="512" height="40" rx="10"/><text x="44" y="141" font-size="14" font-weight="600">Safety</text><path class="ln" d="M508 134l6 6 6-6"/>
+      <g class="acc-open">
+        <rect class="box" x="24" y="160" width="512" height="56" rx="10"/>
+        <rect class="soft" x="40" y="168" width="200" height="40" rx="9"/><text x="60" y="193" font-size="14">Muted words</text><path class="ln" d="M220 182l6 6-6 6"/>
+      </g>
+      <g class="sess" style="transition:transform .6s cubic-bezier(.3,.1,.2,1)">
+        <rect class="soft" x="24" y="164" width="512" height="40" rx="10"/><text class="t2" x="44" y="189" font-size="14">Sessions</text><path class="ln" d="M508 182l6 6 6-6"/>
+        <rect class="soft" x="24" y="212" width="512" height="40" rx="10"/><text class="t2" x="44" y="237" font-size="14">Data and export</text><path class="ln" d="M508 230l6 6 6-6"/>
+      </g>
+      <g class="dlg">
+        <rect class="ln2" x="158" y="132" width="300" height="214" rx="16" style="fill:var(--line2)"/>
+        <rect class="box" x="150" y="124" width="300" height="214" rx="16" style="stroke:var(--ink2)"/>
+        <text x="172" y="156" font-size="16" font-weight="600">Muted words</text>
+        <line class="ln2" x1="150" y1="172" x2="450" y2="172"/>
+        <text x="172" y="204" font-size="14">Hide spoilers</text>
+        <rect class="box" x="386" y="188" width="44" height="26" rx="13"/>
+        <rect class="accf sw-on" x="386" y="188" width="44" height="26" rx="13"/>
+        <circle class="sw-knob" cx="399" cy="201" r="10" style="fill:#fff;stroke:var(--line);vector-effect:none"/>
+        <text class="t2" x="172" y="248" font-size="14">Hide spam</text>
+        <rect class="box" x="386" y="232" width="44" height="26" rx="13"/><circle cx="399" cy="245" r="10" style="fill:#fff;stroke:var(--line)"/>
+        <rect class="soft" x="172" y="288" width="84" height="32" rx="16"/><text x="214" y="309" font-size="13" text-anchor="middle">Done</text>
+      </g>
+      <g clip-path="url(#hclip)"><rect width="560" height="400" mask="url(#hmask)" style="fill:var(--ink);opacity:.34"/></g>
+      <rect id="hRing" class="acc" x="112" y="8" width="90" height="38" rx="10" style="stroke-width:2.4"/>
+      <g id="hNote"><rect id="hNoteBox" x="112" y="52" width="150" height="26" rx="13" style="fill:var(--ink)"/><text id="hNoteTxt" x="187" y="69" font-size="12.5" text-anchor="middle" style="fill:var(--bg)">Opening Privacy</text></g>
+      <g class="verify"><circle cx="446" cy="204" r="13" style="fill:var(--accent)"/><path d="M439 204l5 5 9-10" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text class="m ta" x="468" y="190" font-size="11" style="display:none">aria-checked</text></g>
+    </svg>
+  </div>
+</section>
+
+<!-- 7 SAFETY -->
+<section class="stop alt" id="safety" data-n="7" data-title="Safety">
+  <div class="wrap split">
+    <div>
+      <h2>It asks before anything risky.</h2>
+      <p class="lede">Delete, unblock, pay, cancel: the page itself refuses until you say <b>yes</b> out loud or click <b>Confirm</b>. The rule is in the code, not just in the prompt.</p>
+      <details class="hood"><summary>Under the hood</summary><div class="body">
+        <p>A control counts as risky if the map says so, it has <code>data-danger</code>, or its text matches words like delete, remove, cancel, pay, unblock, revoke.</p>
+        <p><code>act</code> returns <code>NEEDS_CONFIRMATION</code> unless the visitor&#8217;s fresh yes arrived within 20 s. The model passing <code>confirmed:true</code> alone is not enough.</p>
+        <p>This stops the agent, not the page&#8217;s own scripts. It is a guard rail, not a security boundary.</p>
+      </div></details>
+    </div>
+    <svg class="fig" id="safe-fig" data-step="0" viewBox="0 0 680 410" role="img" aria-label="The companion tries to click Unblock Kenji. A gate stops it and the page answers NEEDS_CONFIRMATION. The companion asks, the visitor says yes or clicks Confirm, and the gate opens.">
+      <g transform="translate(16,96) scale(.8)"><use href="#av"/></g>
+      <text class="t2" x="56" y="210" font-size="13" text-anchor="middle">companion</text>
+      <rect class="hatch" x="512" y="104" width="154" height="92" rx="16"/>
+      <rect class="box" x="526" y="120" width="126" height="60" rx="10" style="stroke:none"/>
+      <text x="589" y="146" font-size="15" text-anchor="middle" font-weight="600">Unblock</text>
+      <text class="t2" x="589" y="166" font-size="13" text-anchor="middle">Kenji</text>
+      <g class="done"><circle cx="656" cy="104" r="14" style="fill:var(--accent)"/><path d="M649 104l5 5 9-10" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>
+      <!-- gate -->
+      <line class="ln" x1="320" y1="70" x2="320" y2="230"/><line class="ln" x1="370" y1="70" x2="370" y2="230"/>
+      <rect class="box bar-l" x="324" y="72" width="42" height="76" rx="4" style="stroke:var(--ink)"/>
+      <rect class="box bar-r" x="324" y="152" width="42" height="76" rx="4" style="stroke:var(--ink)"/>
+      <g class="lock-shut"><rect x="333" y="48" width="24" height="18" rx="4" class="inkf"/><path class="ink" d="M338 48v-5a7 7 0 0 1 14 0v5"/></g>
+      <g class="lock-open"><rect x="333" y="48" width="24" height="18" rx="4" style="fill:var(--accent)"/><path class="acc" d="M338 48v-5a7 7 0 0 1 14 0" transform="translate(8,-4)"/></g>
+      <text class="t2" x="345" y="252" font-size="13" text-anchor="middle">the page</text>
+      <path class="arrow" d="M110 150H300" style="stroke-dasharray:2 5"/>
+      <g class="try"><path class="arrow a" d="M118 150h56" style="stroke-width:2"/></g>
+      <path class="flow pass" d="M110 150H500" style="stroke-width:2"/>
+      <!-- page answers -->
+      <g class="s1">
+        <rect class="box" x="110" y="268" width="470" height="48" rx="12"/>
+        <text class="m" x="130" y="297" font-size="13">{ status: "NEEDS_CONFIRMATION", label: "Unblock" }</text>
+      </g>
+      <g class="s2">
+        <rect class="box" x="16" y="334" width="304" height="46" rx="23"/>
+        <text x="168" y="362" font-size="14.5" text-anchor="middle">That will unblock Kenji. Go ahead?</text>
+      </g>
+      <g class="s3">
+        <rect x="342" y="334" width="80" height="46" rx="23" style="fill:var(--accent)"/>
+        <text x="382" y="362" font-size="15" text-anchor="middle" style="fill:#fff" font-weight="500">&#8220;yes&#8221;</text>
+        <text class="t2" x="446" y="362" font-size="13" text-anchor="middle">or</text>
+        <rect class="box" x="470" y="334" width="100" height="46" rx="23" style="stroke:var(--accent)"/>
+        <text class="ta" x="520" y="362" font-size="15" text-anchor="middle" font-weight="500">Confirm</text>
+        <text class="t3" x="456" y="400" font-size="12" text-anchor="middle">a fresh yes counts for 20 seconds</text>
+      </g>
+    </svg>
+  </div>
+</section>
+
+<!-- 8a VOICE -->
+<section class="stop" id="voice" data-n="8" data-title="Voice and face">
+  <div class="wrap">
+    <div class="split even" style="align-items:end">
+      <div>
+        <h2>A voice, and a face that keeps up.</h2>
+        <p class="lede">ElevenLabs returns the speech and the exact time of every character. We turn that into mouth shapes. The audio clock sets the mouth on every frame, so lips match the sound.</p>
+      </div>
+      <div class="lipcap">
+        <div><b>1.</b> Text goes to ElevenLabs. Back come audio and a time for each character.</div>
+        <div><b>2.</b> Characters become mouth shapes: aa, ih, ou, ee, oh, or closed.</div>
+        <div><b>3.</b> Each frame: read the audio clock, look up the shape, scale by loudness.</div>
+      </div>
+    </div>
+    <svg class="fig" id="lip-fig" viewBox="0 0 800 290" role="img" aria-label="A waveform above a strip of mouth shapes, with a moving playhead driven by the audio clock, next to an avatar whose mouth follows it." style="margin-top:clamp(18px,3vh,36px)">
+      <g transform="translate(14,8) scale(2.1)"><use href="#av-base"/><ellipse id="mouth" cx="50" cy="59" rx="7" ry="1" style="fill:var(--ink);stroke:none"/></g>
+      <text class="t2" x="310" y="22" font-size="13">sound</text>
+      <text class="t2" x="310" y="158" font-size="13">mouth shape</text>
+            <g id="lipWave"></g>
+      <g id="lipStrip"></g>
+      <g id="lipChars"></g>
+      <line id="lipHead" class="acc" x1="310" y1="30" x2="310" y2="296" style="stroke-width:1.6"/>
+      <text class="m ta" id="lipClock" x="790" y="22" font-size="13" text-anchor="end">audio clock 0.00 s</text>
+    </svg>
+    <details class="hood"><summary>Under the hood</summary><div class="body">
+      <p>The mouth looks up the shape at <i>audible</i> time plus 40 ms, measured from the browser&#8217;s output timestamp, not from when we pressed play. Loudness (RMS of the decoded audio) closes the mouth in silences. Perxona&#8217;s own audio is muted so ours leads. The timings in this picture are illustrative.</p>
+    </div></details>
+  </div>
+</section>
+
+<!-- 8b PRESENCE -->
+<section class="stop alt" id="presence" data-n="8" data-title="Presence" data-sub="1">
+  <div class="wrap split">
+    <div>
+      <h2>It goes where the work is.</h2>
+      <p class="lede">The avatar moves next to the control it&#8217;s working on and gestures with Perxona&#8217;s own motions, so a visitor can see what is happening.</p>
+      <details class="hood"><summary>Under the hood</summary><div class="body">
+        <p>The reply can carry <code>[MOTION id]</code> cues. Each one fires at the audio time of the character where it sits, so a wave lands on the right word.</p>
+      </div></details>
+    </div>
+    <svg class="fig" id="pres-fig" data-step="0" viewBox="0 0 700 400" role="img" aria-label="The avatar slides from its corner to the Privacy row, gestures, moves to a switch, turns it on, and returns.">
+      <rect class="box" x="1" y="1" width="698" height="398" rx="16"/>
+      <line class="ln2" x1="1" y1="44" x2="699" y2="44"/>
+      <circle class="ln" cx="24" cy="22" r="5"/><circle class="ln" cx="42" cy="22" r="5"/><circle class="ln" cx="60" cy="22" r="5"/>
+      <rect class="soft" x="48" y="72" width="420" height="52" rx="12"/><text x="72" y="104" font-size="15" font-weight="500">Privacy</text><path class="ln" d="M440 90l8 8-8 8"/>
+      <rect class="soft" x="48" y="136" width="420" height="52" rx="12"/><text class="t2" x="72" y="168" font-size="15">Notifications</text>
+      <rect class="soft" x="48" y="200" width="420" height="52" rx="12"/><text class="t2" x="72" y="232" font-size="15">Hide spoilers</text>
+      <rect class="box" x="400" y="214" width="44" height="26" rx="13"/>
+      <rect class="accf sw2" x="400" y="214" width="44" height="26" rx="13" style="opacity:0;transition:opacity .4s"/>
+      <circle class="knob2" cx="413" cy="227" r="10" style="fill:#fff;stroke:var(--line);transition:transform .4s"/>
+      <rect class="acc ring r1" x="42" y="66" width="432" height="64" rx="14" style="opacity:0;transition:opacity .3s"/>
+      <rect class="acc ring r2" x="42" y="194" width="432" height="64" rx="14" style="opacity:0;transition:opacity .3s"/>
+      <rect class="soft" x="48" y="324" width="440" height="52" rx="14"/>
+      <text x="68" y="355" font-size="14" class="t2">Here&#8217;s your privacy page. <tspan class="cuetxt m">[MOTION id]</tspan> Turning it on now.</text>
+      <g class="avatar-mv"><g transform="scale(1.2)">
+        <ellipse class="av-halo" cx="50" cy="118" rx="42" ry="6"/>
+        <use href="#av"/>
+        <g class="arm"><path class="av-arm" d="M78 94l12 22"/><path class="av-arm-in" d="M78 94l12 22"/><circle class="av-head" cx="91" cy="118" r="5"/></g>
+      </g></g>
+    </svg>
+  </div>
+</section>
+
+<!-- 9a SPEED -->
+<section class="stop" id="speed" data-n="9" data-title="Speed">
+  <div class="wrap">
+    <div class="split">
+      <div>
+        <h2>Fast enough to feel like talking.</h2>
+        <p class="lede">The reply starts about a second after you stop. The model&#8217;s first word arrives in under half of that.</p>
+      </div>
+      <svg class="fig" id="speed-fig" viewBox="0 0 570 250" role="img" aria-label="A timeline from the moment you stop talking: the model's first token arrives at about 0.4 to 0.5 seconds and the voice starts at about one second.">
+        <text class="t2" x="20" y="22" font-size="13">you stop talking</text>
+        <line class="ln" x1="20" y1="30" x2="20" y2="76"/>
+        <rect class="soft seg" style="--d:200" x="20" y="76" width="172" height="40" rx="8"/>
+        <text class="t2" x="106" y="101" font-size="13" text-anchor="middle">request, model starts</text>
+        <rect class="accf seg" style="--d:900" x="192" y="76" width="46" height="40" rx="8"/>
+        <text class="b" x="215" y="62" font-size="13" text-anchor="middle">first token</text>
+        <text class="ta m" x="215" y="140" font-size="12" text-anchor="middle">0.4 to 0.5 s</text>
+        <rect class="soft seg" style="--d:1500" x="238" y="76" width="214" height="40" rx="8"/>
+        <text class="t2" x="345" y="101" font-size="13" text-anchor="middle">first sentence, then voice</text>
+        <path class="ln" d="M452 76v-46"/>
+        <text class="b" x="452" y="22" font-size="13" text-anchor="middle">voice starts</text>
+        <text class="ta m" x="452" y="140" font-size="12" text-anchor="middle">about 1 s</text>
+        <rect class="soft seg" style="--d:2100;fill:none;stroke-dasharray:3 4" x="420" y="168" width="140" height="32" rx="8"/>
+        <text class="t3" x="490" y="189" font-size="12" text-anchor="middle">rest keeps coming</text>
+        <line class="ln2" x1="20" y1="226" x2="552" y2="226"/>
+        <g class="t3" font-size="11"><text x="20" y="244" text-anchor="middle">0</text><text x="236" y="244" text-anchor="middle">0.5 s</text><text x="452" y="244" text-anchor="middle">1 s</text></g>
+        <path class="ln2" d="M20 222v8M236 222v8M452 222v8"/>
+      </svg>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>0.4&#8211;0.5 s</b><span>for the model&#8217;s first token</span></div>
+      <div class="stat"><b>~1 s</b><span>from you finishing to the reply starting</span></div>
+      <div class="stat"><b>6 of 6</b><span>demo commands pass end to end</span></div>
+      <div class="stat"><b>~115 KB</b><span>the whole SDK, one file</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 9b TRICKS -->
+<section class="stop alt" id="tricks" data-n="9" data-title="How it stays fast" data-sub="1">
+  <div class="wrap">
+    <h2>Four tricks to get there.</h2>
+    <div class="tricks">
+      <div class="card trick">
+        <svg class="fig" viewBox="0 0 240 150" role="img" aria-label="Voice starts after the first sentence while the model is still writing.">
+          <text class="t2" x="8" y="26" font-size="11.5">model writes</text>
+          <g class="pop" style="--d:100"><rect class="box" x="8" y="34" width="52" height="26" rx="7"/><text x="34" y="51" font-size="11" text-anchor="middle">1</text></g>
+          <g class="pop" style="--d:300"><rect class="box" x="64" y="34" width="52" height="26" rx="7"/><text x="90" y="51" font-size="11" text-anchor="middle">2</text></g>
+          <g class="pop" style="--d:500"><rect class="box" x="120" y="34" width="52" height="26" rx="7"/><text x="146" y="51" font-size="11" text-anchor="middle">3</text></g>
+          <text class="t2" x="8" y="94" font-size="11.5">voice speaks</text>
+          <g class="pop" style="--d:700"><rect class="accf" x="60" y="102" width="52" height="26" rx="7"/><text x="86" y="119" font-size="11" text-anchor="middle" style="fill:#fff">1</text></g>
+          <g class="pop" style="--d:900"><rect class="accs" x="116" y="102" width="52" height="26" rx="7"/><text class="ta" x="142" y="119" font-size="11" text-anchor="middle">2</text></g>
+          <g class="pop" style="--d:1100"><rect class="accs" x="172" y="102" width="52" height="26" rx="7"/><text class="ta" x="198" y="119" font-size="11" text-anchor="middle">3</text></g>
+          <path class="ln2" d="M60 64v34" style="stroke-dasharray:2 3"/>
+        </svg>
+        <h3>Speak by sentence</h3>
+        <p>Each full sentence goes to the voice the moment it exists. No waiting for the whole answer.</p>
+      </div>
+      <div class="card trick">
+        <svg class="fig" viewBox="0 0 240 150" role="img" aria-label="Five separate round trips versus one batched do_steps call.">
+          <g class="rv" style="--d:100">
+            <circle class="box" cx="18" cy="76" r="9"/><rect class="box" x="86" y="46" width="18" height="60" rx="5"/>
+            <path class="arrow" d="M30 50h54M30 63h54M30 76h54M30 89h54M30 102h54" style="stroke-width:1"/>
+            <text class="t2" x="60" y="132" font-size="11.5" text-anchor="middle">act &#215; 5</text>
+          </g>
+          <g class="rv" style="--d:700">
+            <circle class="box" cx="136" cy="76" r="9"/><rect class="box" x="214" y="46" width="18" height="60" rx="5"/>
+            <path class="arrow a" d="M148 76h64" style="stroke-width:2.2"/>
+            <g class="accf"><rect x="168" y="62" width="14" height="4" rx="2"/><rect x="168" y="70" width="14" height="4" rx="2"/><rect x="168" y="78" width="14" height="4" rx="2"/><rect x="168" y="86" width="14" height="4" rx="2"/></g>
+            <text class="ta" x="186" y="132" font-size="11.5" text-anchor="middle">do_steps &#215; 1</text>
+          </g>
+        </svg>
+        <h3>Batch the clicks</h3>
+        <p>One <code>do_steps</code> call carries five clicks. Each avoided round trip saves a model call.</p>
+      </div>
+      <div class="card trick">
+        <svg class="fig" viewBox="0 0 240 150" role="img" aria-label="A large unchanging system prompt is reused; only the latest message is new.">
+          <rect class="accs pop" style="--d:100" x="24" y="20" width="190" height="74" rx="10"/>
+          <text x="119" y="52" font-size="13" text-anchor="middle" font-weight="600" class="ta">system prompt + site map</text>
+          <text class="t2" x="119" y="72" font-size="11.5" text-anchor="middle">identical on every request</text>
+          <rect class="box pop" style="--d:600" x="24" y="104" width="190" height="30" rx="8"/>
+          <text x="119" y="124" font-size="12" text-anchor="middle">latest message + page state</text>
+        </svg>
+        <h3>Keep the prompt still</h3>
+        <p>The long part never changes between requests, so the model reuses it. Only the newest message is new.</p>
+      </div>
+      <div class="card trick">
+        <svg class="fig" viewBox="0 0 240 150" role="img" aria-label="The next sentence's audio is fetched while the current one plays, so playback has no gaps.">
+          <text class="t2" x="8" y="26" font-size="11.5">fetch audio</text>
+          <g class="pop" style="--d:100"><rect class="box" x="4" y="34" width="52" height="26" rx="7"/><text x="30" y="51" font-size="11" text-anchor="middle">1</text></g>
+          <g class="pop" style="--d:300"><rect class="box" x="60" y="34" width="52" height="26" rx="7"/><text x="86" y="51" font-size="11" text-anchor="middle">2</text></g>
+          <g class="pop" style="--d:500"><rect class="box" x="116" y="34" width="52" height="26" rx="7"/><text x="142" y="51" font-size="11" text-anchor="middle">3</text></g>
+          <text class="t2" x="8" y="94" font-size="11.5">play</text>
+          <g class="pop" style="--d:700"><rect class="accf" x="56" y="102" width="56" height="26" rx="7"/><text x="84" y="119" font-size="11" text-anchor="middle" style="fill:#fff">1</text></g>
+          <g class="pop" style="--d:900"><rect class="accf" x="112" y="102" width="56" height="26" rx="7"/><text x="140" y="119" font-size="11" text-anchor="middle" style="fill:#fff">2</text></g>
+          <g class="pop" style="--d:1100"><rect class="accf" x="168" y="102" width="56" height="26" rx="7"/><text x="196" y="119" font-size="11" text-anchor="middle" style="fill:#fff">3</text></g>
+        </svg>
+        <h3>Fetch the next voice early</h3>
+        <p>Audio for the next sentence downloads while this one plays, and clips are stitched with no gap.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 10a CONTINUITY -->
+<section class="stop" id="continuity" data-n="10" data-title="Continuity">
+  <div class="wrap split">
+    <div>
+      <h2>Navigate away. It keeps going.</h2>
+      <p class="lede">On sites where every click loads a new page, Perxona carries the conversation and any unfinished steps across, then picks up where it stopped. No second greeting.</p>
+      <details class="hood"><summary>Under the hood</summary><div class="body">
+        <p>While active, the session (history, mic state, and the pending task) lives in <code>sessionStorage</code> for that site. It is saved before any navigation the agent starts, and on <code>pagehide</code>.</p>
+        <p>On the next page, a session younger than 10 minutes restores itself and the model gets a note that the page loaded. The <b>End</b> button clears everything.</p>
+      </div></details>
+    </div>
+    <svg class="fig" id="cont-fig" data-step="0" viewBox="0 0 720 360" role="img" aria-label="Page A finishes one step and saves the session while the browser loads page B. Page B restores it and the companion finishes the second step.">
+      <g class="pgA">
+        <rect class="box" x="2" y="20" width="300" height="220" rx="14"/>
+        <line class="ln2" x1="2" y1="52" x2="302" y2="52"/>
+        <circle class="ln" cx="20" cy="36" r="4"/><circle class="ln" cx="34" cy="36" r="4"/>
+        <text class="t2 m" x="60" y="40" font-size="11">/settings</text>
+        <g class="astep1"><circle class="accf done1" cx="26" cy="86" r="8"/><circle class="ln" cx="26" cy="86" r="8"/><path class="done1" d="M22 86l3 3 5-6" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><text x="44" y="91" font-size="13.5">Open billing</text></g>
+        <g class="astep2"><circle class="ln" cx="26" cy="118" r="8"/><text x="44" y="123" font-size="13.5">Switch to annual</text></g>
+      </g>
+      <g class="avA"><g transform="translate(236,164) scale(.55)"><use href="#av"/></g></g>
+      <g class="pgB">
+        <rect class="box" x="418" y="20" width="300" height="220" rx="14"/>
+        <line class="ln2" x1="418" y1="52" x2="718" y2="52"/>
+        <circle class="ln" cx="436" cy="36" r="4"/><circle class="ln" cx="450" cy="36" r="4"/>
+        <text class="t2 m" x="476" y="40" font-size="11">/billing</text>
+        <g class="bstep2"><circle class="ln" cx="442" cy="86" r="8"/><circle class="accf done2" cx="442" cy="86" r="8"/><path class="done2" d="M438 86l3 3 5-6" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><text x="460" y="91" font-size="13.5">Switch to annual</text></g>
+      </g>
+      <g class="avB"><g transform="translate(652,164) scale(.55)"><use href="#av"/></g></g>
+      <path class="arrow hop" d="M312 130h96" style="stroke-width:1.4"/>
+      <text class="t2 hop" x="360" y="118" font-size="12" text-anchor="middle">page load</text>
+      <rect class="box" x="230" y="282" width="260" height="62" rx="14"/>
+      <text x="360" y="308" font-size="14" text-anchor="middle" font-weight="600">sessionStorage</text>
+      <text class="t2" x="360" y="328" font-size="12" text-anchor="middle">conversation, unfinished steps, mic</text>
+      <g class="saved"><path class="arrow a" d="M200 244C200 276 214 300 226 312"/><text class="ta" x="156" y="276" font-size="12" text-anchor="middle">saved</text></g>
+      <g class="restored"><path class="arrow a" d="M494 312C508 300 520 276 520 244"/><text class="ta" x="560" y="276" font-size="12" text-anchor="middle">restored</text></g>
+    </svg>
+  </div>
+</section>
+
+<!-- 10b ZERO CONFIG -->
+<section class="stop alt" id="zero" data-n="10" data-title="Zero config" data-sub="1">
+  <div class="wrap split">
+    <div>
+      <h2>No setup. Really.</h2>
+      <p class="lede">One script tag. When it loads, it looks for a saved map of your site. If there isn&#8217;t one, it scans the page it&#8217;s on, without clicking anything.</p>
+      <details class="hood"><summary>Under the hood</summary><div class="body">
+        <p>First hit wins, and the source is logged. A saved map is merged with any control the live page has that the map lacks. After a route change the page is scanned again.</p>
+      </div></details>
+    </div>
+    <div>
+      <div class="card tag-snip"><span style="color:var(--accent-ink)">&lt;script</span> src="https://your-app/sdk/operator.js" async<span style="color:var(--accent-ink)">&gt;&lt;/script&gt;</span></div>
+      <div class="ladder" id="ladder">
+        <div class="rung"><div class="n">1</div><div><h3>Pinned in the tag</h3><p>Only if you add <code>data-manifest</code> or inline JSON.</p></div><div class="res"></div></div>
+        <div class="rung"><div class="n">2</div><div><h3>Saved map for this site</h3><p>Asks <code>/api/manifest?site=origin</code>. 404 means none yet.</p></div><div class="res"></div></div>
+        <div class="rung"><div class="n">3</div><div><h3>Scan the live page</h3><p>Reads tabs, panels, dialogs and details from the DOM.</p></div><div class="res"></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 11 ARCHITECTURE -->
+<section class="stop" id="arch" data-n="11" data-title="Architecture">
+  <div class="wrap">
+    <h2 style="max-width:14em;font-size:clamp(1.9rem,3.6vw,3rem)">The whole system, in one picture.</h2>
+    <svg class="fig arch-wide" id="arch-fig" viewBox="0 0 1200 720" role="img" aria-label="Three groups. Browser: the SDK. Vercel: seven API routes plus Blob storage. External: ai& DeepSeek, ElevenLabs, Perxona CDN and Connect API, and the customer's site. Arrows are labelled with what flows." style="margin-top:clamp(16px,3vh,32px)"></svg>
+    <div class="arch-list">
+      <div class="card grp"><h3>In the browser: the SDK</h3><ul><li><b>Dock and DOM layer</b> see, reveal, act, guard</li><li><b>Explorer</b> opens the page and maps it</li><li><b>Voice</b> speech in, spoken sentences out</li><li><b>Lip sync</b> mouth shapes on the audio clock</li></ul></div>
+      <div class="flowdown">calls</div>
+      <div class="card grp"><h3>On Vercel</h3><ul><li><code>/api/agent</code> streams the model</li><li><code>/api/tts</code> text to speech with timings</li><li><code>/api/crawl</code> and <code>/api/enrich</code> build the map</li><li><code>/api/manifest</code> keeps maps in Blob</li><li><code>/api/config</code> and <code>/api/log</code></li></ul></div>
+      <div class="flowdown">calls</div>
+      <div class="card grp"><h3>External</h3><ul><li><b>ai&amp; DeepSeek</b> the language model</li><li><b>ElevenLabs</b> the voice</li><li><b>Perxona CDN and Connect API</b> the avatar, straight from the browser</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- 12 HARNESS -->
+<section class="stop alt" id="harness" data-n="12" data-title="How we built it">
+  <div class="wrap">
+    <h2>How we built it.</h2>
+    <p class="lede">Contract first. Then several AI agents build in parallel, each in its own git worktree, each owning separate files. Tests gate every push.</p>
+    <div class="pipe">
+      <div class="pstage">
+        <svg viewBox="0 0 150 84"><rect class="box" x="48" y="4" width="54" height="72" rx="8" style="fill:var(--surface);stroke:var(--ink2);stroke-width:1"/><g style="stroke:var(--line);stroke-width:1.4;stroke-linecap:round"><path d="M58 22h34M58 34h34M58 46h22"/></g><path d="M58 60h18" style="stroke:var(--accent);stroke-width:2;stroke-linecap:round"/></svg>
+        <div><h3>Contract first</h3><p><code>CONTRACT.md</code> fixes every tool, route and file boundary before code.</p></div>
+      </div>
+      <div class="pstage">
+        <svg viewBox="0 0 150 84"><g fill="none" stroke="var(--ink2)" stroke-width="1.2"><path d="M12 42C40 42 40 12 70 12H138M12 42C40 42 40 30 70 30H138M12 42C40 42 40 54 70 54H138M12 42C40 42 40 72 70 72H138"/></g><circle cx="12" cy="42" r="5" style="fill:var(--accent)"/><g style="fill:var(--surface);stroke:var(--ink);stroke-width:1.2"><circle cx="90" cy="12" r="3.5"/><circle cx="110" cy="30" r="3.5"/><circle cx="100" cy="54" r="3.5"/><circle cx="120" cy="72" r="3.5"/></g></svg>
+        <div><h3>Parallel agents</h3><p>One worktree each: SDK, demo, builder, API. Nobody edits another&#8217;s files.</p></div>
+      </div>
+      <div class="pstage">
+        <svg viewBox="0 0 150 84"><g fill="none" stroke="var(--ink2)" stroke-width="1.2"><path d="M12 12H80C110 12 110 42 138 42M12 30H80C110 30 110 42 138 42M12 54H80C110 54 110 42 138 42M12 72H80C110 72 110 42 138 42"/></g><circle cx="138" cy="42" r="7" style="fill:var(--accent)"/></svg>
+        <div><h3>One orchestrator merges</h3><p>Branches come together in one place, and the seams get fixed there.</p></div>
+      </div>
+      <div class="pstage">
+        <svg viewBox="0 0 150 84"><g style="fill:var(--surface);stroke:var(--ink2);stroke-width:1.1"><rect x="8" y="10" width="30" height="26" rx="6"/><rect x="44" y="10" width="30" height="26" rx="6"/><rect x="80" y="10" width="30" height="26" rx="6"/><rect x="116" y="10" width="30" height="26" rx="6"/><rect x="8" y="46" width="30" height="26" rx="6"/><rect x="44" y="46" width="30" height="26" rx="6"/><rect x="80" y="46" width="30" height="26" rx="6"/><rect x="116" y="46" width="30" height="26" rx="6"/></g><g fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 23l5 5 8-9M53 23l5 5 8-9M89 23l5 5 8-9M125 23l5 5 8-9M17 59l5 5 8-9M53 59l5 5 8-9M89 59l5 5 8-9M125 59l5 5 8-9"/></g></svg>
+        <div><h3>Tests gate every push</h3><p>Eight suites, all green before anything ships.</p><div class="gate"><span style="--d:100">e2e-dom</span><span style="--d:180">agent</span><span style="--d:260">fixtures</span><span style="--d:340">multipage</span><span style="--d:420">zero</span><span style="--d:500">intent</span><span style="--d:580">lipsync</span><span style="--d:660">avatar</span></div></div>
+      </div>
+      <div class="pstage">
+        <svg viewBox="0 0 150 84"><path d="M118 20A44 30 0 1 0 130 50" fill="none" stroke="var(--ink2)" stroke-width="1.3" stroke-linecap="round"/><path d="M110 8l10 12-14 4" fill="none" stroke="var(--ink2)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M42 48l14-14 12 10 18-22" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div><h3>Real sessions feed fixes</h3><p>Telemetry from real runs shows where it stumbled. That becomes the next change to the contract or code.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 13 CLOSING -->
+<section class="stop" id="closing" data-n="13" data-title="Try it">
+  <div class="wrap center">
+    <svg viewBox="0 0 140 150" style="width:clamp(110px,16vw,160px);height:auto;overflow:visible;margin:0 auto" aria-hidden="true" class="fig">
+      <g transform="translate(18,12)"><use href="#av"/><g class="wave"><path class="av-arm" d="M78 94l16-26"/><path class="av-arm-in" d="M78 94l16-26"/><circle class="av-head" cx="95" cy="66" r="5"/></g></g>
+    </svg>
+    <h2 style="margin-top:14px;font-size:clamp(2.6rem,7vw,5.6rem)">Try it.</h2>
+    <p class="lede">Ask the demo site to find something buried. Or point the builder at your own.</p>
+    <div class="cta">
+      <a class="btn primary" href="/demo/">Open the demo</a>
+      <a class="btn" href="/">Open the builder</a>
+    </div>
+  </div>
+</section>
+
+</main>
+<script src="/presentation/presentation.js"></script>
+</body>
+</html>
