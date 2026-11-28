@@ -14,6 +14,7 @@ import * as dom from './dom/snapshot';
 import { resolve, search } from './dom/resolve';
 import { reveal } from './dom/reveal';
 import { explore } from './explore/explore';
+import * as tel from './telemetry';
 
 const script = (document.currentScript as HTMLScriptElement | null) ?? document.querySelector<HTMLScriptElement>('script[src*="operator.js"]');
 const ds: Record<string, string | undefined> = { ...(script?.dataset ?? {}) };
@@ -24,6 +25,7 @@ for (const [k, v] of new URLSearchParams(location.search)) {
 }
 if (new URLSearchParams(location.search).has('pxo-manifest')) delete ds.manifestInline;
 const API = (ds.api || (script?.src ? new URL(script.src).origin : location.origin)).replace(/\/$/, '');
+tel.init({ api: API, off: ds.telemetry === 'off' });
 const DEBUG = ds.debug !== undefined || /pxo-debug/.test(location.search);
 state.log = (...a) => { if (DEBUG) console.log('[operator]', ...a); };
 
@@ -68,7 +70,7 @@ async function boot() {
   const recentSpoken: { text: string; at: number }[] = [];
   tts.configure({
     api: API, voiceId, mode: voiceMode,
-    onSpeak: (t) => { recentSpoken.push({ text: t.toLowerCase(), at: Date.now() }); if (recentSpoken.length > 8) recentSpoken.shift(); },
+    onSpeak: (t) => { tel.setSpeechText(t); recentSpoken.push({ text: t.toLowerCase(), at: Date.now() }); if (recentSpoken.length > 8) recentSpoken.shift(); },
   });
   presenter.onPerformance((s) => {
     if (s === 'Talking') ui.setState('talking');
@@ -82,6 +84,7 @@ async function boot() {
   // --- agent ---------------------------------------------------------------
   let busy = false;
   let fillerTimer = 0;
+  let spokenThisTurn = false; // a sentence has been handed to TTS since the user's last message
   const setBusy = (b: boolean) => {
     busy = b;
     presenter.setThinking(b);
@@ -100,17 +103,18 @@ async function boot() {
     },
     onAgentDelta: (sentence, full) => {
       window.dispatchEvent(new CustomEvent('pxo:delta', { detail: sentence }));
+      spokenThisTurn = true;
       clearTimeout(fillerTimer);
       ui.caption(tts.stripCues(cleanCues(full)));
       tts.say(cleanCues(sentence));
     },
     onDone: () => { clearTimeout(fillerTimer); setBusy(false); },
     onStatus: (s) => { if (s === 'connecting') ui.setState('connecting'); if (s === 'connected') ui.setState(stt.isOn() ? 'listening' : 'idle'); },
-    onError: (e) => { clearTimeout(fillerTimer); setBusy(false); ui.activity(`⚠️ ${e}`); },
+    onError: (e) => { clearTimeout(fillerTimer); setBusy(false); ui.activity(`⚠️ ${e}`); tel.error('agent', e); },
   });
   hooks.onToolStart = (name, p) => { setBusy(true); ui.activity(TOOL_LABEL[name]?.(p ?? {}) ?? name); };
-  hooks.onToolEnd = (n, res, params, ms) => { window.dispatchEvent(new CustomEvent('pxo:tool', { detail: { name: n, params, ms, res } })); if (res.includes('NEEDS_CONFIRMATION')) ui.activity('✋ Waiting for your OK'); };
-  hooks.onChipConfirm = () => userSaid('Yes, confirmed. Go ahead.', true);
+  hooks.onToolEnd = (n, res, params, ms) => { tel.log('tool', { name: n, args: tel.cap(params, 500), result: tel.clip(res, 500), ms }); window.dispatchEvent(new CustomEvent('pxo:tool', { detail: { name: n, params, ms, res } })); if (res.includes('NEEDS_CONFIRMATION')) ui.activity('✋ Waiting for your OK'); };
+  hooks.onChipConfirm = () => { tel.log('confirm', { state: 'yes_chip' }); userSaid('Yes, confirmed. Go ahead.', true); };
 
   // --- user input ----------------------------------------------------------
   const tokens = (s: string) => s.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter((w) => w.length > 2);
@@ -126,27 +130,31 @@ async function boot() {
   function userSaid(text: string, fromChip = false) {
     const t = text.trim(); if (!t) return;
     if (!fromChip) {
-      if (hasPending() && YES_RE.test(t) && !NO_RE.test(t)) noteUserYes();
-      else if (hasPending() && NO_RE.test(t)) { noteUserNo(); dismissChip(); }
+      if (hasPending() && YES_RE.test(t) && !NO_RE.test(t)) { noteUserYes(); tel.log('confirm', { state: 'yes_voice' }); }
+      else if (hasPending() && NO_RE.test(t)) { noteUserNo(); dismissChip(); tel.log('confirm', { state: 'no' }); }
     }
-    if (busy || presenter.talking) { agent.abort(); tts.interrupt(); } // barge-in: cancel the in-flight LLM turn and queued speech
+    tel.userSend(t);
+    if (busy || presenter.talking) { tel.bargeIn(); agent.abort(); tts.interrupt(); } // barge-in: cancel the in-flight LLM turn and queued speech
     ui.caption('…', t);
     ui.activity('');
     setBusy(true);
     clearTimeout(fillerTimer);
-    fillerTimer = window.setTimeout(() => { if (busy && !presenter.talking) tts.say('On it.'); }, 1400);
-    agent.send(t).catch((e) => { setBusy(false); ui.activity(`⚠️ ${e.message}`); });
+    spokenThisTurn = false;
+    // Filler only if the model hasn't handed a first sentence to TTS by now and nothing is playing.
+    fillerTimer = window.setTimeout(() => { if (busy && !spokenThisTurn && !presenter.talking) { tel.log('filler'); tts.say('On it.'); } }, 1400);
+    agent.send(t).catch((e) => { setBusy(false); ui.activity(`⚠️ ${e.message}`); tel.error('send', e); });
   }
 
   function startMic() {
     stt.start({
       onFinal: (t) => {
-        if (isEcho(t)) { state.log('[stt] dropped echo:', t); return; }
+        if (isEcho(t)) { state.log('[stt] dropped echo:', t); tel.sttFinal(t, true); return; }
+        tel.sttFinal(t);
         userSaid(t);
       },
-      onInterim: (t) => { if (!presenter.talking) ui.caption('…', t); agent.activity(); },
+      onInterim: (t) => { tel.sttInterim(t); if (!presenter.talking) ui.caption('…', t); agent.activity(); },
       onState: (on) => { ui.setMic(on || stt.isOn()); if (!busy && !presenter.talking) ui.setState(on ? 'listening' : 'idle'); presenter.setListening(on); },
-      onError: (e) => { ui.activity(`🎙 ${e}`); if (!stt.supported || e === 'not-allowed') ui.showTyping(); },
+      onError: (e) => { tel.error('stt', e); ui.activity(`🎙 ${e}`); if (!stt.supported || e === 'not-allowed') ui.showTyping(); },
     });
     ui.setMic(true);
   }
@@ -166,7 +174,7 @@ async function boot() {
     presenter.init(cfg).then((ok) => { state.log('[presenter] init', ok); if (ok) presenter.retryUnlock(); });
     if (voiceMode === 'eleven') tts.fetchTts('On it.').catch(() => {});
     startMic();
-    try { await agent.start(); } catch (e) { ui.activity(`⚠️ ${(e as Error).message}`); ui.setState('offline'); started = false; }
+    try { await agent.start(); } catch (e) { tel.error('start', e); ui.activity(`⚠️ ${(e as Error).message}`); ui.setState('offline'); started = false; }
   }
   ui.startOverlay.querySelector('button')!.addEventListener('click', start);
   ui.input.addEventListener('focus', () => { if (!started) start(); });
@@ -186,7 +194,7 @@ async function boot() {
     }, 400);
   }
 
-  (window as any).PerxonaOperator = { explore, tools, say: tts.say, send: userSaid, state, dom: { ...dom, resolve, search, reveal }, presenter, start, noteUserYes /* e2e debug */ };
+  (window as any).PerxonaOperator = { explore, tools, say: tts.say, send: userSaid, state, dom: { ...dom, resolve, search, reveal }, presenter, start, ...(DEBUG ? { noteUserYes } : {}) /* e2e debug only */ };
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

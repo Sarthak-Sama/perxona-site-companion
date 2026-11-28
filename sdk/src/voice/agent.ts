@@ -4,6 +4,7 @@
 import * as tts from './ttsQueue';
 import { state } from '../state';
 import { YES_RE, NO_RE } from '../dom/guard';
+import * as tel from '../telemetry';
 
 type ToolFns = Record<string, (p: any) => Promise<string>>;
 type Opts = {
@@ -79,10 +80,12 @@ function makeChunker(emit: (s: string) => void) {
   return { push: (t: string) => { buf += t; drain(false); }, flush: () => drain(true) };
 }
 
-type Turn = { text: string; calls: ToolCall[]; held: string[] };
+type Turn = { text: string; calls: ToolCall[]; held: string[]; ms: number };
 
 /** hold: from the first sentence ending in "?" onward, don't hand sentences to TTS yet (returned in `held`). */
-async function streamTurn(signal: AbortSignal, onText: (full: string) => void, hold: boolean, noTools = false): Promise<Turn> {
+async function streamTurn(signal: AbortSignal, onText: (full: string) => void, hold: boolean, noTools = false, iter = 1): Promise<Turn> {
+  const started = performance.now();
+  tel.log('llm_request', { iter });
   const r = await fetch(`${opts.api}/api/agent`, {
     method: 'POST', signal,
     headers: { 'Content-Type': 'application/json' },
@@ -91,6 +94,7 @@ async function streamTurn(signal: AbortSignal, onText: (full: string) => void, h
   if (!r.ok || !r.body) throw new Error(`agent ${r.status}: ${(await r.text().catch(() => '')).slice(0, 300)}`);
 
   let text = '';
+  let gotFirst = false;
   const calls: ToolCall[] = [];
   const held: string[] = [];
   const chunker = makeChunker((s) => {
@@ -109,6 +113,7 @@ async function streamTurn(signal: AbortSignal, onText: (full: string) => void, h
     if (j.error) throw new Error(typeof j.error === 'string' ? j.error : j.error.message ?? 'LLM error');
     const d = j.choices?.[0]?.delta;
     if (!d) return;
+    if (!gotFirst && ((typeof d.content === 'string' && d.content) || d.tool_calls?.length)) { gotFirst = true; tel.log('llm_first_token', { iter, ms: Math.round(performance.now() - started) }); }
     if (typeof d.content === 'string' && d.content) {
       text += d.content;
       onText(text);
@@ -135,7 +140,7 @@ async function streamTurn(signal: AbortSignal, onText: (full: string) => void, h
   } finally { try { reader.releaseLock(); } catch {} }
   chunker.flush();
   const done = calls.filter(Boolean).map((c, i) => ({ ...c, id: c.id || `call_${Date.now()}_${i}` }));
-  return { text: text.trim(), calls: done, held };
+  return { text: text.trim(), calls: done, held, ms: Math.round(performance.now() - started) };
 }
 
 /** The user message (minus [context] lines) is a yes/no answer rather than a new request. */
@@ -165,12 +170,13 @@ async function loop(id: number, c: AbortController) {
       try {
         // Only the first turn after a fresh request can be a skipped-act confirmation question.
         const first = history[history.length - 1]?.role === 'user' && !isAnswer(history[history.length - 1] as { content: string });
-        turn = await streamTurn(c.signal, (t) => { partial = t; }, first && !retried && !mustAsk, mustAsk);
+        turn = await streamTurn(c.signal, (t) => { partial = t; }, first && !retried && !mustAsk, mustAsk, i + 1);
       } catch (e) {
         if (!live()) { if (partial.trim()) history.push({ role: 'assistant', content: partial.trim() }); return; }
         throw e;
       }
       if (!live()) { if (turn.text) history.push({ role: 'assistant', content: turn.text }); return; }
+      tel.log('llm_turn', { iter: i + 1, text: tel.clip(turn.text, 1000), tool_calls: turn.calls.map((c) => ({ name: c.function.name, args: tel.cap(c.function.arguments, 300) })), ms: turn.ms, ...(!turn.calls.length && !retried && turn.held.length && CONFIRM_Q_RE.test(turn.text) ? { discarded: true } : {}) });
       if (!turn.calls.length && !retried && turn.held.length && CONFIRM_Q_RE.test(turn.text)) {
         retried = true; // discard the unspoken question and make the model act first
         history.push({ role: 'user', content: RETRY_NOTE });

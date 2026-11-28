@@ -6,6 +6,7 @@ import { findView, topViews, childViews, controlsOfView, viewOfControl } from '.
 import { reveal, navigate } from './dom/reveal';
 import { act as doAct } from './dom/act';
 import { spotlight, confirmChip, dismissChip } from './dom/spotlight';
+import * as tel from './telemetry';
 import { isDanger, hasFreshYes, requestConfirmation, consumeYes, noteUserYes, noteUserNo } from './dom/guard';
 
 export const hooks = {
@@ -37,10 +38,11 @@ async function guarded(el: Element, label: string): Promise<string | null> {
   const key = idOf(el);
   if (hasFreshYes(key)) { consumeYes(); dismissChip(); return null; }
   requestConfirmation(key);
+  tel.log('confirm', { state: 'requested', label });
   const seq = ++chipSeq;
   confirmChip(el, label).then((yes) => {
     if (seq !== chipSeq) return; // a newer request replaced this chip: don't clobber its pending state
-    if (yes) { noteUserYes(); hooks.onChipConfirm(label); } else noteUserNo();
+    if (yes) { noteUserYes(); hooks.onChipConfirm(label); } else { noteUserNo(); tel.log('confirm', { state: 'no', via: 'chip' }); }
   });
   return out({ status: 'NEEDS_CONFIRMATION', label, message: `"${label}" is destructive. Ask the user to confirm out loud, then call act again with confirmed=true after they say yes.` });
 }

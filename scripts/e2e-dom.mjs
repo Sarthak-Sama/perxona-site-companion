@@ -1,7 +1,7 @@
 // Headless e2e for the DOM action layer against public/demo. Usage: PORT=3125 node scripts/dev-server.mjs & node scripts/e2e-dom.mjs
 import { chromium } from 'playwright';
 
-const BASE = process.env.BASE || 'http://localhost:3125/demo/';
+const BASE = process.env.BASE || 'http://localhost:3125/demo/?pxo-debug';
 const browser = await chromium.launch();
 let failed = 0;
 
@@ -93,6 +93,12 @@ await flow('7b fuzzy: find "annual billing"', async (p) => {
   const f = await call(p, 'find', { query: 'annual billing' });
   const ids = f.matches.map((m) => m.id);
   assert(ids.slice(0, 3).includes('billing-annual'), 'top3: ' + JSON.stringify(ids));
+});
+
+await flow('8 bogus target is notFound, not fuzzy-matched', async (p) => {
+  const r = await call(p, 'act', { target: 'nonexistent-zzz', action: 'click' });
+  assert(r.ok === false && /No element matches/.test(r.error || ''), 'expected notFound: ' + JSON.stringify(r).slice(0, 200));
+  assert(Array.isArray(r.suggestions), 'no suggestions array');
 });
 
 await browser.close();

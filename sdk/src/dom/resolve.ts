@@ -8,6 +8,12 @@ const norm = (s: string) => clean(s).toLowerCase().replace(/[^a-z0-9¥$€.\s-]/
 const STOP = new Set(['the', 'a', 'an', 'my', 'to', 'of', 'and', 'or', 'for', 'in', 'on', 'me', 'i', 'please', 'button', 'go', 'open', 'show']);
 const tokens = (s: string) => norm(s).split(/[\s-]+/).filter((t) => t && !STOP.has(t));
 
+/** A fuzzy label match is only trusted if some query token of length >= 3 equals or prefixes a token of the label. */
+function sharesToken(query: string, label: string): boolean {
+  const h = tokens(label);
+  return tokens(query).some((t) => t.length >= 3 && h.some((x) => x === t || x.startsWith(t) || (x.length >= 3 && t.startsWith(x))));
+}
+
 function score(query: string, hay: string): number {
   const q = tokens(query); const h = tokens(hay);
   if (!q.length || !h.length) return 0;
@@ -48,10 +54,10 @@ export function resolve(target: string): Element | null {
     if (isVisible(el)) s += 0.5;
     if (s > bestScore) { bestScore = s; best = el; }
   }
-  if (best && bestScore >= 1.5) return best;
+  if (best && bestScore >= 1.5 && sharesToken(t, labelOf(best))) return best;
   // Manifest label fuzzy
   const m = search(t)[0];
-  if (m && m.score >= 1.5) { const c2 = controlById(m.id); const el = c2?.selector ? q(c2.selector) : q(`[data-op="${m.id}"]`); if (el) return el; }
+  if (m && m.score >= 1.5 && sharesToken(t, `${m.label} ${m.id}`)) { const c2 = controlById(m.id); const el = c2?.selector ? q(c2.selector) : q(`[data-op="${m.id}"]`); if (el) return el; }
   return null;
 }
 

@@ -1,6 +1,7 @@
 // Perxona <sv-presenter> wrapper. Never throws on speak; falls back to plain <audio> when the avatar is unavailable.
 import type { Config } from '../types';
 import { state } from '../state';
+import * as tel from '../telemetry';
 
 type Result = { success: boolean; code: string; message?: string };
 type PresenterEl = HTMLElement & {
@@ -46,15 +47,17 @@ export function mount(container: HTMLElement) {
   container.append(el);
   el.addEventListener('PRESENTER_STATUS', (e: any) => {
     state.log('[presenter]', e.detail?.status, e.detail?.message ?? '');
+    tel.log('presenter', { status: e.detail?.status, message: e.detail?.message });
     if (e.detail?.status === 'Ready') {
       ready = true; el!.updateCameraAngle?.('halfbody');
       if (!unlocked && Date.now() - lastGesture < GESTURE_WINDOW) void tryUnlock();
     }
     if (e.detail?.status === 'Failed') failed = true;
   });
-  el.addEventListener('CONNECT_KEY_REJECTED', () => { failed = true; state.log('[presenter] connect key rejected — check domain allowlist'); });
+  el.addEventListener('CONNECT_KEY_REJECTED', () => { failed = true; tel.log('presenter', { status: 'CONNECT_KEY_REJECTED' }); state.log('[presenter] connect key rejected — check domain allowlist'); });
   el.addEventListener('PERFORMANCE_STATE', (e: any) => {
     talking = e.detail?.state === 'Talking';
+    talking ? tel.speakStart() : tel.speakEnd();
     listeners.forEach((f) => f(e.detail?.state));
   });
   armGestureRetry();
@@ -63,6 +66,7 @@ export function mount(container: HTMLElement) {
 
 /** resumeAudioPlayback() throws "Presenter is not ready" until the engine is initialised, and may hang without a gesture. */
 let unlocking: Promise<boolean> | null = null;
+let unlockFails = 0;
 export function tryUnlock(): Promise<boolean> {
   if (unlocked) return Promise.resolve(true);
   if (unlocking) return unlocking;
@@ -70,8 +74,8 @@ export function tryUnlock(): Promise<boolean> {
   unlocking = Promise.race([
     el.resumeAudioPlayback().then(() => true),
     new Promise<boolean>((r) => setTimeout(() => r(false), 2500)),
-  ]).then((ok) => { if (ok) { unlocked = true; state.log('[presenter] unlocked'); } return ok; })
-    .catch((e) => { state.log('[presenter] unlock', String(e)); return false; })
+  ]).then((ok) => { if (ok) { unlocked = true; state.log('[presenter] unlocked'); tel.log('presenter', { status: 'unlock_ok' }); } else if (unlockFails++ < 3) tel.log('presenter', { status: 'unlock_failed', message: 'timeout' }); return ok; })
+    .catch((e) => { state.log('[presenter] unlock', String(e)); if (unlockFails++ < 3) tel.log('presenter', { status: 'unlock_failed', message: String(e) }); return false; })
     .finally(() => { unlocking = null; });
   return unlocking;
 }
@@ -108,6 +112,7 @@ export async function init(cfg: Config) {
     return true;
   } catch (e) {
     failed = true;
+    tel.error('presenter_init', e);
     state.log('[presenter] init failed', e);
     return false;
   }
@@ -120,8 +125,8 @@ function playFallback(audio: ArrayBuffer): Promise<void> {
     const url = URL.createObjectURL(new Blob([audio], { type: 'audio/mpeg' }));
     fallbackAudio = new Audio(url);
     if (!unlocked && Date.now() - lastGesture < GESTURE_WINDOW) void tryUnlock(); // still inside a gesture: unlock the avatar engine too
-    talking = true; listeners.forEach((f) => f('Talking'));
-    const done = () => { talking = false; listeners.forEach((f) => f('Idle')); URL.revokeObjectURL(url); res(); };
+    talking = true; tel.speakStart(); listeners.forEach((f) => f('Talking'));
+    const done = () => { talking = false; tel.speakEnd(); listeners.forEach((f) => f('Idle')); URL.revokeObjectURL(url); res(); };
     fallbackAudio.onended = done; fallbackAudio.onerror = done;
     fallbackAudio.play().catch(done);
   });
@@ -133,6 +138,7 @@ export async function speakAudio(audio: ArrayBuffer, text: string): Promise<void
     const r = await el!.presentWithAudio(audio, text);
     if (r.success) return;
     state.log('[presenter] presentWithAudio failed', r.code, r.message);
+    if (/interrupt/i.test(`${r.message}`)) tel.log('presenter', { status: 'interrupted', code: r.code }); else tel.error('presentWithAudio', `${r.code} ${r.message ?? ''}`);
   }
   await playFallback(audio);
 }
