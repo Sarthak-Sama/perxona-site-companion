@@ -1,37 +1,61 @@
-// Sequential speech queue. Fetches TTS for each line immediately (prefetch), plays in order.
+// Sequential speech queue. Fetches TTS (audio + character alignment) for each line immediately (prefetch) and hands the clips to
+// voice/lipsync.ts, which schedules them gaplessly on its own audio clock and drives the face. perxona VOICE_MODE path unchanged.
 import * as presenter from './presenter';
+import * as lipsync from './lipsync';
 import { state } from '../state';
 import * as tel from '../telemetry';
 
 const MOTION_RE = /\[MOTION [^\]]+\]/g;
 export const stripCues = (t: string) => t.replace(MOTION_RE, '').replace(/\s{2,}/g, ' ').trim();
 
+export type TtsClip = { audio: ArrayBuffer; alignment: unknown; normalized_alignment: unknown; durMs: number };
+
 let api = '';
 let voiceId = '';
 let mode: 'eleven' | 'perxona' = 'eleven';
 let gen = 0;
 let chain: Promise<void> = Promise.resolve();
-const cache = new Map<string, Promise<ArrayBuffer>>();
+const cache = new Map<string, Promise<TtsClip>>();
 let onSpeak: (text: string) => void = () => {};
 
 export function configure(o: { api: string; voiceId: string; mode: 'eleven' | 'perxona'; onSpeak?: (t: string) => void }) {
   api = o.api; voiceId = o.voiceId; mode = o.mode; if (o.onSpeak) onSpeak = o.onSpeak;
+  lipsync.arm();
 }
 export const getMode = () => mode;
 
-export function fetchTts(text: string): Promise<ArrayBuffer> {
+const post = (body: object) => fetch(`${api}/api/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+const b64 = (s: string) => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
+
+async function requestClip(text: string): Promise<TtsClip> {
+  try {
+    const r = await post({ text, voiceId, timestamps: true });
+    if (!r.ok) throw new Error(`tts ${r.status}`);
+    const j = await r.json();
+    return { audio: b64(j.audio_base64), alignment: j.alignment ?? null, normalized_alignment: j.normalized_alignment ?? null, durMs: j.durMs ?? 0 };
+  } catch (e) {
+    tel.error('tts_timestamps', e); // no alignment: plain MP3, RMS-driven mouth
+    const r = await post({ text, voiceId });
+    if (!r.ok) throw new Error(`tts ${r.status}`);
+    return { audio: await r.arrayBuffer(), alignment: null, normalized_alignment: null, durMs: 0 };
+  }
+}
+
+/** Audio + alignment for one line (cached; the cached buffer is never handed out, clips copy it). */
+export function fetchClip(text: string): Promise<TtsClip> {
   const key = `${voiceId}|${text}`;
   let p = cache.get(key);
   if (!p) {
     const t0 = performance.now();
-    p = fetch(`${api}/api/tts`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voiceId }) })
-      .then((r) => { if (!r.ok) throw new Error(`tts ${r.status}`); return r.arrayBuffer(); })
-      .then((b) => { tel.log('tts_request', { text: tel.clip(text, 200), ms_to_audio: Math.round(performance.now() - t0) }); return b; });
+    p = requestClip(text).then((c) => { tel.log('tts_request', { text: tel.clip(text, 200), ms_to_audio: Math.round(performance.now() - t0) }); return c; });
     p.catch((e) => { cache.delete(key); tel.error('tts', e); });
     cache.set(key, p);
     if (cache.size > 40) cache.delete(cache.keys().next().value!);
   }
-  return p.then((b) => b.slice(0)); // presenter may detach the buffer
+  return p;
+}
+export function fetchTts(text: string): Promise<ArrayBuffer> {
+  return fetchClip(text).then((c) => c.audio.slice(0));
 }
 
 /** Split long replies into sentences so the first one starts sooner. */
@@ -50,34 +74,39 @@ export function say(text: string) {
   const g = gen;
   for (const line of splitLines(text)) {
     const plain = stripCues(line);
-    if (!plain) { // cue-only chunk (e.g. a trailing "[MOTION wave:1]"): just play the gesture in order
+    if (!plain) { // cue-only chunk (e.g. a trailing "[MOTION wave:1]"): play the gesture once the speech before it has been heard
       const id = line.match(/\[MOTION ([^\s:\]]+)/)?.[1];
-      if (id) chain = chain.then(() => (g === gen ? presenter.playMotion(id).catch(() => {}) : undefined));
+      if (id) chain = chain.then(async () => { await lipsync.idle(); if (g === gen) await presenter.playMotion(id).catch(() => {}); });
       continue;
     }
     tel.queued(plain);
-    const audio = mode === 'eleven' ? fetchTts(plain) : null;
-    audio?.catch(() => {});
+    const clip = mode === 'eleven' ? fetchClip(plain) : null; // prefetch: starts now, while earlier lines are still playing
+    clip?.catch(() => {});
     chain = chain.then(async () => {
       if (g !== gen) return;
-      onSpeak(plain);
       if (mode === 'perxona') {
+        await lipsync.idle();
+        if (g !== gen) return;
+        presenter.muteAudio(false);
+        onSpeak(plain);
         if (await presenter.speakNative(line)) return;
       }
       try {
-        const buf = await (audio ?? fetchTts(plain));
+        const c = await (clip ?? fetchClip(plain));
         if (g !== gen) return;
-        await presenter.speakAudio(buf, line);
+        // resolves once scheduled (right behind the previous clip on the audio clock), not when finished: that keeps playback gapless
+        await lipsync.enqueue({ ...c, text: line, onStart: () => onSpeak(plain) });
       } catch (e) {
         state.log('[tts] failed', e);
       }
     });
   }
-  return chain;
+  return chain.then(() => lipsync.idle());
 }
 
 export function interrupt() {
   gen++;
   chain = Promise.resolve();
+  lipsync.stop();
   presenter.interrupt();
 }

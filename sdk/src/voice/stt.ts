@@ -1,4 +1,4 @@
-// Continuous Web Speech recognition with auto-restart. Chrome/Edge only.
+// Continuous Web Speech recognition with auto-restart. Chrome, Edge and Safari (webkitSpeechRecognition, incl. Safari 26).
 type Handlers = { onFinal: (t: string) => void; onInterim?: (t: string) => void; onState?: (listening: boolean) => void; onError?: (e: string) => void };
 
 const SR: any = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -7,11 +7,12 @@ let rec: any = null;
 let wanted = false;
 let h: Handlers;
 
-export function start(handlers: Handlers, lang = 'en-US') {
+/** Returns false (silently) when the browser has no speech recognition: callers check `supported` first and say so once. */
+export function start(handlers: Handlers, lang = 'en-US'): boolean {
   h = handlers;
-  if (!SR) { h.onError?.('Speech recognition not supported in this browser — use Chrome, or type with Ctrl+K.'); return; }
+  if (!SR) return false;
   wanted = true;
-  if (rec) { try { rec.start(); } catch {} return; }
+  if (rec) { try { rec.start(); } catch {} return true; }
   rec = new SR();
   rec.lang = lang; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
   rec.onstart = () => h.onState?.(true);
@@ -24,9 +25,10 @@ export function start(handlers: Handlers, lang = 'en-US') {
     }
     if (interim) h.onInterim?.(interim.trim());
   };
-  rec.onerror = (e: any) => { if (e.error !== 'no-speech' && e.error !== 'aborted') h.onError?.(e.error); if (e.error === 'not-allowed') wanted = false; };
+  rec.onerror = (e: any) => { if (e.error !== 'no-speech' && e.error !== 'aborted') h.onError?.(e.error); if (e.error === 'not-allowed' || e.error === 'service-not-allowed') wanted = false; };
   rec.onend = () => { h.onState?.(false); if (wanted) setTimeout(() => { try { rec.start(); } catch {} }, 150); };
   try { rec.start(); } catch {}
+  return true;
 }
 export function stop() { wanted = false; try { rec?.stop(); } catch {} }
 export const isOn = () => wanted;

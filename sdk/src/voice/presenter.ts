@@ -296,3 +296,22 @@ export function interrupt() {
 export function setListening(v: boolean) { wantListening = v; if (usable()) try { el!.setListening(v); } catch {} }
 export function setThinking(v: boolean) { wantThinking = v; if (usable()) try { el!.setThinking(v); } catch {} }
 export async function playMotion(id: string) { if (usable()) await el!.playMotion(id); }
+
+// --- lip-sync helpers (used by voice/lipsync.ts; Perxona's own audio is muted, our expression weights drive the mouth) ---
+/** Face can take expression weights (no audio unlock needed for those). */
+export const faceReady = () => !!el && ready && !failed;
+export const getElement = () => el;
+export function setExpressionWeight(name: string, weight: number) { if (faceReady()) try { (el as any).setExpressionWeight?.(name, weight); } catch {} }
+export function muteAudio(muted: boolean) { if (faceReady()) try { (el as any).muteAudio?.(muted); } catch {} }
+/** Silent WAV of the clip's duration + text with [MOTION] cues: Perxona runs its talking body motion, our audio/mouth are separate. */
+export async function presentSilent(wav: ArrayBuffer, text: string): Promise<boolean> {
+  if (!usable()) return false;
+  try { const r = await el!.presentWithAudio(wav, text); return r.success; } catch { return false; }
+}
+/** Talking state driven by our own player (Perxona may not be performing at all). */
+export function setTalking(v: boolean) {
+  if (talking === v) return;
+  talking = v;
+  v ? tel.speakStart() : tel.speakEnd();
+  listeners.forEach((f) => f(v ? 'Talking' : 'Idle'));
+}

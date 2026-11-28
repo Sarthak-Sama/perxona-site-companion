@@ -1,6 +1,9 @@
-import { sleep } from '../state';
-import { labelOf, isVisible, currentRoute } from './snapshot';
-import { resolve } from './resolve';
+import { sleep, clean, state } from '../state';
+import type { ActAction, ManifestControl, View } from '../types';
+import { labelOf, isVisible, currentRoute, allInteractive, IGNORE } from './snapshot';
+import { resolve, controlById, search, matchEvidence, roleCompatible } from './resolve';
+import { controlFor } from './guard';
+import { viewOfControl } from './views';
 import * as session from '../session';
 
 const isHiddenContainer = (el: Element) =>
@@ -32,6 +35,15 @@ export async function navigate(route: string, intent?: unknown): Promise<boolean
     return true;
   }
   if (route.startsWith('/') && !samePath(route)) {
+    // pushState SPA: follow a real link so the app's router handles it without a reload.
+    const a = [...document.querySelectorAll<HTMLAnchorElement>('a[href]')].find((x) => {
+      try { const u = new URL(x.href, location.href); return u.origin === location.origin && u.pathname.replace(/\/index\.html?$/, '/') === route && !x.target && !x.hash; } catch { return false; }
+    });
+    if (a) {
+      session.beforeNavigate(route, intent); // in case the click turns out to be a full navigation
+      a.click();
+      if (await waitFor(() => samePath(route), 1200)) { session.cancelNavigate(); await sleep(150); return true; }
+    }
     session.beforeNavigate(route, intent);
     location.href = route;
     return false; // page unloads
@@ -68,7 +80,16 @@ export async function reveal(el: Element, depth = 0): Promise<string[]> {
     if (!(await navigate(route))) return opened;
     opened.push(`page ${route}`);
   }
+  if (el instanceof HTMLDetailsElement && !el.open) { el.querySelector('summary')?.click(); if (!el.open) el.open = true; await sleep(60); opened.push(clean(el.querySelector('summary')?.textContent) || 'details'); }
   if (isVisible(el)) return opened;
+
+  // Conditionally-rendered or CSS-class-hidden content with no ARIA wiring: click the openers the explorer recorded for it.
+  const ctl = controlFor(el);
+  const view = ctl && viewOfControl(ctl.id);
+  if (view?.path.length && depth === 0) {
+    opened.push(...(await replayViewPath(view, () => isVisible(el))));
+    if (isVisible(el)) return opened;
+  }
 
   // Collect hidden ancestors, outermost first.
   const chain: Element[] = [];
@@ -102,4 +123,76 @@ export async function reveal(el: Element, depth = 0): Promise<string[]> {
 export async function revealTarget(target: string) {
   const el = resolve(target);
   return el ? reveal(el) : null;
+}
+
+const norm = (x: string) => clean(x).toLowerCase();
+const q = (sel: string) => { try { return document.querySelector(sel); } catch { return null; } };
+
+/** The live element for a manifest control: its selector (if the label still agrees), else the best label match among live controls. */
+export function findControlEl(c: ManifestControl): Element | null {
+  const want = norm(c.label);
+  const bySel = c.selector ? q(c.selector) : null;
+  if (bySel && !bySel.closest(IGNORE) && (!want || norm(labelOf(bySel)) === want || norm(labelOf(bySel)).includes(want))) return bySel;
+  const op = q(`[data-op="${CSS.escape(c.id)}"]`); if (op) return op;
+  let best: Element | null = null;
+  for (const el of allInteractive()) {
+    if (norm(labelOf(el)) !== want) continue;
+    if (!best || (isVisible(el) && !isVisible(best))) best = el;
+  }
+  return best;
+}
+
+/**
+ * Replay the opener chain of a view the way a user would: navigate to its route, then click each opener that is not
+ * already open (an opener is "open" when the next opener / the goal is already visible). `done` short-circuits.
+ */
+export async function replayViewPath(view: View, done?: () => boolean): Promise<string[]> {
+  const log: string[] = [];
+  if (view.route && view.route !== '*' && view.route !== currentRoute()) {
+    if (!(await navigate(view.route))) return log;
+    log.push(`page ${view.route}`);
+  }
+  // A manifest control's recorded selector can be stale/positional (it then matches an unrelated element): trust only a label-verified match.
+  const openerEl = (id: string) => { const c = controlById(id); return c ? findControlEl(c) ?? q(`[data-op-id="${CSS.escape(id)}"]`) : resolve(id); };
+  for (let i = 0; i < view.path.length; i++) {
+    if (done?.()) break;
+    const opener = openerEl(view.path[i]);
+    const next = i + 1 < view.path.length ? openerEl(view.path[i + 1]) : null;
+    if (next && isVisible(next)) continue;                       // this opener is already open
+    if (!opener || !isVisible(opener)) continue;
+    opener.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior });
+    (opener as HTMLElement).click();
+    log.push(labelOf(opener) || view.path[i]);
+    const nextId = view.path[i + 1];
+    const ready = () => !!done?.() || (!!nextId && !!openerEl(nextId) && isVisible(openerEl(nextId)!));
+    if (done || nextId) await waitFor(ready, 700); else await sleep(220);
+    await sleep(80);
+  }
+  return log;
+}
+
+/**
+ * The target is not in the DOM (conditional rendering), or only an incompatible element matched. Find a manifest control
+ * for it (same minimum-evidence rule as resolve), open its view, re-resolve. With `action`, controls whose role can take
+ * it win; `compatibleOnly` refuses the others.
+ */
+export async function revealMissing(target: string, action?: ActAction, compatibleOnly = false): Promise<{ el: Element; opened: string[] } | null> {
+  const t = clean(target);
+  if (!t) return null;
+  const want = norm(t);
+  const cands: ManifestControl[] = [];
+  const byId = controlById(t); if (byId) cands.push(byId);
+  const byLabel = state.manifest.controls.filter((x) => norm(x.label) === want);
+  if (byLabel.length === 1 || (action && byLabel.some((x) => roleCompatible(x.role, action)))) cands.push(...byLabel);
+  for (const m of search(t)) {
+    if (m.score < 1.5 || !matchEvidence(t, `${m.label} ${m.id}`)) continue;
+    const mc = controlById(m.id); if (mc) cands.push(mc);
+  }
+  const c = cands.find((x) => roleCompatible(x.role, action)) ?? (compatibleOnly ? undefined : cands[0]);
+  if (!c) return null;
+  const view = viewOfControl(c.id);
+  let opened: string[] = [];
+  if (view) opened = await replayViewPath(view, () => { const e = findControlEl(c); return !!e && isVisible(e); });
+  const el = findControlEl(c);
+  return el ? { el, opened } : null;
 }

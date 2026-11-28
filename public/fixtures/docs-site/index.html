@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Getting started · Lumen Docs</title>
+<link rel="stylesheet" href="/fixtures/docs-site/docs.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="logo" href="/fixtures/docs-site/">Lumen Docs</a>
+  <nav class="site-nav">
+    <a href="/fixtures/docs-site/" class="current">Getting started</a>
+    <a href="/fixtures/docs-site/api.html">API reference</a>
+    <a href="/fixtures/docs-site/faq.html">FAQ</a>
+  </nav>
+  <span class="spacer"></span>
+  <button class="search-btn" type="button"><span class="ico">&#128269;</span> Search</button>
+  <button class="nav-toggle" type="button" aria-label="Menu">&#9776;</button>
+</header>
+<dialog id="search-dialog" class="search-dialog">
+  <form method="dialog" class="search-form">
+    <h2>Search the docs</h2>
+    <input type="search" placeholder="Search the docs" aria-label="Search the docs" class="search-input">
+    <ul class="search-results">
+      <li><a href="/fixtures/docs-site/">Install the CLI</a></li>
+      <li><a href="/fixtures/docs-site/api.html">Authentication endpoints</a></li>
+      <li><a href="/fixtures/docs-site/faq.html">Refund policy</a></li>
+    </ul>
+    <button type="button" class="dialog-close">Close</button>
+  </form>
+</dialog>
+<main>
+<h1>Getting started</h1>
+<p class="lead">Lumen turns your product events into live dashboards in about five minutes.</p>
+<h2>1. Install the CLI</h2>
+<pre><code>npm install -g @lumen/cli
+lumen login</code></pre>
+<h2>2. Send your first event</h2>
+<pre><code>lumen track signup --user 42</code></pre>
+<h2>3. Open the dashboard</h2>
+<p>Run <code>lumen open</code> and your events appear within seconds. Need more help? Read the <a href="/fixtures/docs-site/faq.html">FAQ</a> or the <a href="/fixtures/docs-site/api.html">API reference</a>.</p>
+</main>
+<footer class="site-footer">&copy; 2026 Lumen Labs</footer>
+<script src="/fixtures/docs-site/docs.js"></script>
+<script src="/sdk/operator.js" data-manifest="/fixtures/docs-site/manifest.json" async></script>
+</body>
+</html>

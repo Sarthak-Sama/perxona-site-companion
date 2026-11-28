@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lip-sync lab</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: dark; --bg: #14121a; --panel: #1e1b27; --line: #3b3548; --fg: #ece8f4; --mut: #b4adc2; --acc: #b794f6; --ok: #6ee7a8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 74rem; margin: auto; padding: 1rem 16px 3rem; }
+  h1 { font-size: 1.3rem; margin: .4rem 0 .2rem; } h2 { font-size: 1rem; margin: 0 0 .6rem; }
+  p { margin: 0 0 .7rem; } .mut { color: var(--mut); }
+  .grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(18rem, 1fr); gap: 1rem; align-items: start; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: .6rem; padding: 1rem; margin-bottom: 1rem; min-width: 0; }
+  #stage { position: relative; height: clamp(16rem, 52vh, 30rem); border-radius: .4rem; overflow: hidden; background: #0e0c13; }
+  sv-presenter { display: block; width: 100%; height: 100%; }
+  #status { margin: .6rem 0 0; font-size: .9rem; color: var(--mut); }
+  button, input, select { font: inherit; color: inherit; }
+  button { background: #2c2540; border: 1px solid #6a5a85; border-radius: .4rem; padding: .5rem .8rem; cursor: pointer; }
+  button:hover:not(:disabled) { background: #45365f; } button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+  input[type=text], select { width: 100%; background: var(--bg); border: 1px solid #5d5270; border-radius: .35rem; padding: .45rem; }
+  label { display: block; margin: .6rem 0; } .row { display: flex; flex-wrap: wrap; gap: .5rem; margin: .6rem 0; }
+  .bar { display: grid; grid-template-columns: 2rem 1fr 3rem; gap: .5rem; align-items: center; margin: .25rem 0; font-variant-numeric: tabular-nums; }
+  .bar i { display: block; height: .9rem; background: var(--bg); border: 1px solid var(--line); border-radius: .2rem; overflow: hidden; }
+  .bar u { display: block; height: 100%; width: 0; background: var(--acc); text-decoration: none; }
+  .bar.top b { color: var(--ok); }
+  #closed { display: inline-block; padding: .1rem .6rem; border: 1px solid var(--line); border-radius: 1rem; color: var(--mut); }
+  #closed.on { background: var(--ok); color: #0b1b12; border-color: var(--ok); }
+  #levelbox { height: .5rem; background: var(--bg); border: 1px solid var(--line); border-radius: .2rem; overflow: hidden; margin-top: .5rem; }
+  #level { height: 100%; width: 0; background: #7dd3fc; }
+  #line { font-size: 1.15rem; line-height: 1.7; min-height: 3.4em; margin-top: .6rem; }
+  #line span { padding: .05em 0; } #line .on { background: var(--acc); color: #120d1f; border-radius: .2em; }
+  #clock, #lag { font-variant-numeric: tabular-nums; font-size: .88rem; }
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; } td, th { text-align: left; padding: .25rem .4rem; border-bottom: 1px solid var(--line); }
+  @media (max-width: 52rem) { .grid { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Lip-sync lab</h1>
+  <p class="mut">Speak one sentence in each body mode and judge the sync by eye and ear. Perxona's own audio is muted; the mouth is driven from the decoded ElevenLabs audio and its character alignment, looked up at audible time plus the lead.</p>
+  <div class="grid">
+    <section class="panel" aria-label="Avatar">
+      <div id="stage"></div>
+      <p id="status" role="status">Loading configuration...</p>
+      <div class="row"><button id="start" type="button">Start (unlock audio)</button></div>
+    </section>
+    <div>
+      <section class="panel">
+        <h2>Speak</h2>
+        <label>Test sentence <input id="text" type="text" value="Okay, I opened the settings page for you. Anything else you want me to change?"></label>
+        <label>Motion cue at the start (only used when Perxona performs it) <select id="motion"><option value="">none</option></select></label>
+        <div class="row">
+          <button type="button" data-mode="none" disabled>Speak: none</button>
+          <button type="button" data-mode="silent-present" disabled>Speak: silent-present</button>
+          <button type="button" data-mode="motion-only" disabled>Speak: motion-only</button>
+          <button type="button" id="stop" disabled>Stop</button>
+        </div>
+        <label>LEAD_MS: <output id="leadv">40 ms</output> <input id="lead" type="range" min="0" max="150" step="5" value="40"></label>
+      </section>
+      <section class="panel" aria-live="off">
+        <h2>Live viseme meter</h2>
+        <div id="meter"></div>
+        <div>mouth closed (bilabial or silence): <span id="closed">closed</span></div>
+        <div id="levelbox" title="RMS level at lookup time"><div id="level"></div></div>
+        <div id="line"></div>
+        <p id="clock" class="mut"></p>
+        <p class="mut">Perxona PERFORMANCE_START minus our audible onset (silent-present only): <span id="lag">-</span></p>
+      </section>
+      <section class="panel">
+        <h2>Judge this run</h2>
+        <div class="row">
+          <button type="button" data-vote="in sync">In sync</button>
+          <button type="button" data-vote="mouth early">Mouth early</button>
+          <button type="button" data-vote="mouth late">Mouth late</button>
+          <button type="button" data-vote="body motion bad">Body motion bad</button>
+        </div>
+        <table><thead><tr><th>time</th><th>mode</th><th>lead</th><th>verdict</th><th>PERF lag ms</th></tr></thead><tbody id="votes"></tbody></table>
+      </section>
+    </div>
+  </div>
+</main>
+<script src="/sdk/lab.js"></script>
+</body>
+</html>

@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vite build --config sdk/vite.config.js",
+    "build": "vite build --config sdk/vite.config.js && vite build --config sdk/vite.lab.config.js",
     "watch": "vite build --config sdk/vite.config.js --watch",
     "dev": "node scripts/dev-server.mjs",
     "setup-agent": "node --env-file=.env.local scripts/setup-agent.mjs",

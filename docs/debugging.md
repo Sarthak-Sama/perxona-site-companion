@@ -16,6 +16,6 @@ Raw events: `.data/logs/<YYYY-MM-DD>/<sessionId>.jsonl` (one JSON event per line
 Same lines go to the function logs (`vercel logs`, filter on `[pxo`); nothing is written to disk there.
 
 ## Events
-`session_start`, `stt_interim`, `stt_final {dropped_echo?}`, `user_send`, `llm_request/llm_first_token/llm_turn {iter,...}`,
+`session_start`, `stt_interim`, `stt_final {dropped_echo?, echo?:{reason,run,ratio,words}}`, `user_send`, `llm_request/llm_first_token/llm_turn {iter,...}`,
 `tool {name,args,result,ms}`, `tts_request {ms_to_audio}`, `speak_start/speak_end`, `presenter`, `confirm {state}`,
 `filler`, `barge_in`, `error {where,message}`, `latency {speech_final_to_first_audio_ms}` (stt_final -> first speak_start of the turn).
