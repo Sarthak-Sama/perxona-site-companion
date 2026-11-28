@@ -2,133 +2,250 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Perxona Site Operator</title>
-<style>
-  :root { --bg:#0c0b1a; --panel:#15132b; --line:#2a2650; --text:#ecebff; --muted:#9a96c8; --accent:#7c5cff; --danger:#ff5c7a; --ok:#39d98a; }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
-  header.hero { padding:56px 24px 28px; text-align:center; background:radial-gradient(80% 120% at 50% 0%, #2b2170 0%, transparent 70%); }
-  .hero h1 { font-size:clamp(30px,5vw,48px); margin:0 0 8px; letter-spacing:-.02em; }
-  .hero p { color:var(--muted); margin:0 auto; max-width:620px; }
-  main { max-width:880px; margin:0 auto; padding:16px 16px 80px; display:grid; gap:16px; }
-  section.step { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:18px 20px; }
-  .step h2 { margin:0 0 4px; font-size:17px; display:flex; gap:10px; align-items:center; }
-  .step h2 .n { width:26px; height:26px; border-radius:50%; background:var(--accent); display:grid; place-items:center; font-size:13px; }
-  .step .hint { color:var(--muted); font-size:13px; margin:0 0 12px; }
-  label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
-  input, select, textarea { width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:#0f0e22; color:var(--text); font:inherit; }
-  textarea { min-height:110px; font-family: ui-monospace, Menlo, monospace; font-size:12.5px; }
-  .row { display:flex; gap:10px; align-items:end; flex-wrap:wrap; }
-  .row > * { flex:1; min-width:180px; }
-  .row > button { flex:0 0 auto; }
-  button { padding:10px 16px; border-radius:10px; border:0; background:var(--accent); color:#fff; font:600 14px system-ui,sans-serif; cursor:pointer; }
-  button.ghost { background:#25214a; }
-  button:disabled { opacity:.5; cursor:default; }
-  .status { font-size:13px; color:var(--muted); margin-top:8px; min-height:18px; }
-  .status.err { color:var(--danger); }
-  .tree { max-height:380px; overflow:auto; border:1px solid var(--line); border-radius:10px; margin-top:12px; font-size:13px; }
-  .tree details { border-bottom:1px solid var(--line); }
-  .tree summary { padding:8px 12px; cursor:pointer; font-weight:600; }
-  .tree summary small { color:var(--muted); font-weight:400; }
-  .tree details.view { border-bottom:0; }
-  .tree .vbody { margin-left:14px; border-left:1px solid var(--line); }
-  .tree .kind { display:inline-block; min-width:92px; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:#b9a8ff; }
-  .tree .k-dialog > summary .kind, .tree .k-drawer > summary .kind { color:#ffb86b; }
-  .tree .k-tab > summary .kind { color:#6bd3ff; }
-  .tree .k-accordion > summary .kind { color:#7be3a3; }
-  .tree .sum { display:block; margin:0 0 0 100px; font-size:12px; font-weight:400; }
-  .modes { display:flex; gap:8px; margin:4px 0 8px; flex-wrap:wrap; }
-  .modes button.on { background:var(--accent); }
-  .steps-help { margin:6px 0 10px 18px; padding:0; color:var(--muted); font-size:13px; }
-  .steps-help li { margin:2px 0; }
-  .tree .ctl { display:flex; gap:8px; align-items:center; padding:4px 12px 4px 28px; }
-  .tree .ctl code { color:#b9a8ff; font-size:12px; }
-  .tree .ctl .path { color:var(--muted); font-size:12px; margin-left:auto; text-align:right; }
-  .tree .ctl input { width:auto; }
-  .tree .ctl.danger code { color:var(--danger); }
-  pre.snippet { white-space:pre-wrap; word-break:break-all; background:#0f0e22; border:1px solid var(--line); border-radius:10px; padding:14px; font-size:12.5px; margin:12px 0 0; }
-  .pill { display:inline-block; padding:2px 8px; border-radius:99px; background:#25214a; font-size:12px; color:var(--muted); }
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Perxona Operator</title>
+<meta name="description" content="One script tag adds a voice companion that finds buried settings, walks visitors to them, and asks before anything destructive.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%231d1d1f'/%3E%3Cpath d='M10 13v6M13 10v12M16 8v16M19 11v10M22 14v4' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/builder.css">
+<link rel="stylesheet" href="/scan-viz/scan-viz.css">
 </head>
 <body>
+
+<!-- Icon sprite -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8.5 5.8v12.4a.8.8 0 0 0 1.2.7l10-6.2a.8.8 0 0 0 0-1.4l-10-6.2a.8.8 0 0 0-1.2.7z" fill="currentColor"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5" fill="currentColor"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 9V6.5A2.5 2.5 0 0 0 12.5 4h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 6.5 15H9"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
+  <symbol id="i-updown" viewBox="0 0 24 24"><path d="M8 9.5l4-4 4 4M8 14.5l4 4 4-4"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></symbol>
+  <symbol id="i-spot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5l7 2.5v5.5c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6z"/><path d="M9 12l2.2 2.2L15.2 10"/></symbol>
+  <symbol id="i-page" viewBox="0 0 24 24"><path d="M6.5 3.5H14l4.5 4.5v11a1.5 1.5 0 0 1-1.5 1.5H6.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M14 3.5V8h4.5"/></symbol>
+  <symbol id="i-tab" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M3.5 9.5h17M10 5v4.5"/></symbol>
+  <symbol id="i-accordion" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M3.5 9.5h17M3.5 14.5h17"/></symbol>
+  <symbol id="i-dialog" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3"/><rect x="8" y="9" width="8" height="6" rx="1.5"/></symbol>
+  <symbol id="i-drawer" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M14.5 5v14"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M5 7.5h14M5 12h14M5 16.5h14"/></symbol>
+  <symbol id="i-section" viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="15" height="15" rx="3.5" stroke-dasharray="3 3"/></symbol>
+  <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5" fill="currentColor"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 8.5A2.5 2.5 0 0 1 6 6h3.2a2 2 0 0 1 1.5.7L12 8h6a2.5 2.5 0 0 1 2.5 2.5v6A2.5 2.5 0 0 1 18 19H6a2.5 2.5 0 0 1-2.5-2.5z"/></symbol>
+</svg>
+
+<nav class="nav" aria-label="Primary">
+  <div class="nav-in">
+    <a class="brand" href="/" aria-label="Perxona Operator">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="currentColor"/><path d="M6.5 8.5v3M9 6.5v7M11.5 5v10M14 7.5v5" style="stroke:var(--bg)" stroke-width="1.5" stroke-linecap="round" fill="none" transform="translate(-.75 0)"/></svg>
+      Perxona
+    </a>
+    <div class="nav-links">
+      <a href="#setup">Set up</a>
+      <a href="/presentation/">How it works</a>
+      <a class="nav-cta" href="/demo/">Live demo</a>
+    </div>
+  </div>
+</nav>
+
 <header class="hero">
   <h1>Your site, operated by voice.</h1>
-  <p>One script tag adds a 3D Perxona avatar that finds buried settings, clicks through menus for your visitors, and asks before anything destructive.</p>
+  <p class="sub">Add one script tag. A companion finds the buried setting, walks your visitors to it, and asks before anything destructive.</p>
+  <div class="ctas">
+    <a class="btn" href="/demo/">Try the live demo</a>
+    <a class="btn secondary" href="/presentation/">How it works</a>
+  </div>
+
+  <div class="stage" aria-hidden="true">
+    <div class="browser">
+      <div class="bar"><span class="lights"><i></i><i></i><i></i></span><span class="url">acme.app/settings</span></div>
+      <div class="page">
+        <div class="side"><span>Account</span><span>Notifications</span><span class="on">Privacy</span><span>Billing</span><span>Team</span></div>
+        <div class="mock">
+          <h3>Privacy</h3>
+          <div class="list">
+            <div class="li">Profile visibility<span class="sw on"></span></div>
+            <div class="li">Activity status<span class="sw"></span></div>
+            <div class="li target">Blocked accounts<span class="v">3<svg class="ico"><use href="#i-chev"/></svg></span><span class="ring"></span></div>
+            <div class="li">Two-factor authentication<span class="sw on"></span></div>
+            <div class="li">Download your data<span class="v"><svg class="ico"><use href="#i-chev"/></svg></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="bubble"><b>Blocked accounts</b> is under Privacy. Opening it now.<small>Asks before removing anyone.</small></div>
+    <div class="companion"><span class="wave"><i></i><i></i><i></i><i></i><i></i></span></div>
+  </div>
 </header>
-<main>
-  <section class="step">
-    <h2><span class="n">1</span> Avatar</h2>
-    <p class="hint">Pick a Perxona catalog avatar and scene (transparent scenes look best floating on a site).</p>
-    <div class="row">
-      <div><label for="avatar">Avatar</label><select id="avatar"><option value="">Default (first in catalog)</option></select></div>
-      <div><label for="scene">Scene</label><select id="scene"><option value="">Default</option></select></div>
-    </div>
-  </section>
 
-  <section class="step">
-    <h2><span class="n">2</span> Voice</h2>
-    <p class="hint">ElevenLabs voice used for the avatar's speech (lip-synced by Perxona).</p>
-    <div class="row">
-      <div><label for="voice">Voice</label><select id="voice"><option value="">Loading voices…</option></select></div>
-      <button id="preview" class="ghost">▶ Preview</button>
-    </div>
-    <div class="status" id="voice-status"></div>
-  </section>
+<section class="caps" aria-label="What it does">
+  <div class="cap"><svg class="ico"><use href="#i-search"/></svg><h3>Finds it</h3><p>Understands what people mean, even when the setting is three menus deep.</p></div>
+  <div class="cap"><svg class="ico"><use href="#i-spot"/></svg><h3>Shows it</h3><p>Opens each tab and dialog on the way, with a spotlight on every step.</p></div>
+  <div class="cap"><svg class="ico"><use href="#i-shield"/></svg><h3>Asks first</h3><p>Anything destructive waits for a clear yes before it runs.</p></div>
+</section>
 
-  <section class="step">
-    <h2><span class="n">3</span> Ingest your site</h2>
-    <p class="hint">Map every control, including ones hidden in tabs, accordions, dialogs and drawers, as a tree of views.</p>
-    <div class="modes">
-      <button id="tab-crawl" class="ghost on" type="button">Crawl static HTML</button>
-      <button id="tab-explore" class="ghost" type="button">Explore in browser (recommended for React/JS apps &amp; logged-in pages)</button>
-    </div>
-    <div id="mode-crawl">
-      <p class="hint">We fetch the page (and up to 9 same-origin links) and read the HTML. Works for server-rendered or static sites.</p>
-      <div class="row">
-        <div><label for="site-url">Site URL</label><input id="site-url" type="url" placeholder="https://your-app.com/"></div>
-        <button id="ingest">Ingest</button>
-      </div>
-      <div class="status" id="ingest-status"></div>
-    </div>
-    <div id="mode-explore" hidden>
-      <p class="hint">The explorer runs inside your real, rendered site, so it sees client-rendered UI and pages behind your login. It clicks through tabs, accordions, menus and dialogs (never destructive buttons or submits).</p>
-      <ol class="steps-help">
-        <li>Your site must already have the Perxona snippet installed (step 5). It needs no manifest: it scans the page itself until a site map exists.</li>
-        <li>Sign in to your site if needed, then press <b>Open explorer</b>. It loads your site with <code>?pxo-explore</code>.</li>
-        <li>Wait about a minute. When the dock says <b>Site map updated</b>, it is already saved as the live site map for that origin.</li>
-        <li>Optionally press <b>Load site map</b> to review it here and mark destructive controls.</li>
-      </ol>
-      <div class="row">
-        <div><label for="explore-url">Site URL (with snippet installed)</label><input id="explore-url" type="url" placeholder="https://your-app.com/"></div>
-        <button id="explore-open" type="button">Open explorer</button>
-      </div>
-      <div class="row">
-        <div><label for="explore-manifest">Manifest URL <span class="pill">optional</span></label><input id="explore-manifest" type="url" placeholder="empty = the live site map for the URL above"></div>
-        <button id="explore-load" type="button" class="ghost">Load site map</button>
-      </div>
-      <div class="status" id="explore-status"></div>
-    </div>
-    <div class="tree" id="tree" hidden></div>
-  </section>
+<section class="setup" id="setup" aria-labelledby="setup-title">
+  <div class="setup-head">
+    <h2 id="setup-title">Set it up in five steps.</h2>
+    <p>Choose a look and a voice, let Perxona read your site, then paste one line.</p>
+  </div>
 
-  <section class="step">
-    <h2><span class="n">4</span> Action map <span class="pill">optional</span></h2>
-    <p class="hint">Recipes for flows ARIA can't express. JSON array of <code>{id, label, route, recipe:[{action, target, value}]}</code>; merged into the manifest.</p>
-    <textarea id="action-map" placeholder='[{"id":"annual-billing","label":"Switch to annual billing","route":"#/billing","danger":true,"recipe":[{"action":"click","target":"change-plan"},{"action":"select","target":"billing-annual"},{"action":"click","target":"billing-confirm"}]}]'></textarea>
-  </section>
+  <div class="sheet" id="sheet">
+    <div class="progress" role="tablist" aria-label="Setup steps" id="progress">
+      <button class="seg-step" role="tab" type="button" data-i="0" id="t-0" aria-controls="p-0"><span class="track"></span><span class="name"><svg class="ico"><use href="#i-check"/></svg>Avatar</span></button>
+      <button class="seg-step" role="tab" type="button" data-i="1" id="t-1" aria-controls="p-1"><span class="track"></span><span class="name"><svg class="ico"><use href="#i-check"/></svg>Voice</span></button>
+      <button class="seg-step" role="tab" type="button" data-i="2" id="t-2" aria-controls="p-2"><span class="track"></span><span class="name"><svg class="ico"><use href="#i-check"/></svg>Scan</span></button>
+      <button class="seg-step" role="tab" type="button" data-i="3" id="t-3" aria-controls="p-3"><span class="track"></span><span class="name"><svg class="ico"><use href="#i-check"/></svg>Actions</span></button>
+      <button class="seg-step" role="tab" type="button" data-i="4" id="t-4" aria-controls="p-4"><span class="track"></span><span class="name"><svg class="ico"><use href="#i-check"/></svg>Install</span></button>
+    </div>
 
-  <section class="step">
-    <h2><span class="n">5</span> Install</h2>
-    <p class="hint">Paste this before <code>&lt;/body&gt;</code>. Add your domain to the Perxona publishable key's allowlist. The snippet needs no manifest: it loads the live site map for your origin, or scans the page itself.</p>
-    <div class="row"><button id="generate">Save site map &amp; generate snippet</button><button id="copy" class="ghost" disabled>Copy</button><button id="open-demo" class="ghost" disabled>Open in demo</button></div>
-    <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px"><input type="checkbox" id="pin" style="width:auto"> Advanced: pin this manifest version (adds <code>data-manifest</code>; later explorer runs will not change this site)</label>
-    <div class="row" style="margin-top:10px"><div><label for="check-url">Installed? Check the live site map for</label><input id="check-url" type="url" placeholder="https://your-app.com/"></div><button id="check" type="button" class="ghost">Installed? Check</button></div>
-    <div class="status" id="check-status"></div>
-    <div class="status" id="gen-status"></div>
-    <pre class="snippet" id="snippet" hidden></pre>
-  </section>
-</main>
+    <div class="panels">
+      <!-- 1. Avatar -->
+      <section class="panel" id="p-0" role="tabpanel" aria-labelledby="t-0">
+        <h3>Choose a look.</h3>
+        <p class="lede">Pick an avatar and a scene from the Perxona catalog. Transparent scenes float best on top of a page.</p>
+        <div class="body">
+          <div class="grid2">
+            <div class="field"><label for="avatar">Avatar</label><div class="select"><select id="avatar"><option value="">Default (first in catalog)</option></select><svg class="ico"><use href="#i-updown"/></svg></div></div>
+            <div class="field"><label for="scene">Scene</label><div class="select"><select id="scene"><option value="">Default</option></select><svg class="ico"><use href="#i-updown"/></svg></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Voice -->
+      <section class="panel" id="p-1" role="tabpanel" aria-labelledby="t-1" hidden>
+        <h3>Pick a voice.</h3>
+        <p class="lede">The avatar speaks with an ElevenLabs voice, lip-synced by Perxona. Preview it before you commit.</p>
+        <div class="body">
+          <div class="voice-row">
+            <div class="field"><label for="voice">Voice</label><div class="select"><select id="voice"><option value="">Loading voices…</option></select><svg class="ico"><use href="#i-updown"/></svg></div></div>
+            <button id="preview" class="btn secondary" type="button" data-state="idle" aria-label="Preview voice">
+              <svg class="ico ico-play"><use href="#i-play"/></svg><svg class="ico ico-stop"><use href="#i-stop"/></svg><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span class="lbl-t">Preview</span>
+            </button>
+          </div>
+          <div class="status" id="voice-status" role="status"></div>
+        </div>
+      </section>
+
+      <!-- 3. Scan -->
+      <section class="panel" id="p-2" role="tabpanel" aria-labelledby="t-2" hidden>
+        <h3>Scan your site.</h3>
+        <p class="lede">Perxona maps every control, including the ones hidden in tabs, accordions, dialogs and drawers, as a tree of views.</p>
+        <div class="body">
+          <div class="seg" id="modes" data-on="crawl" role="group" aria-label="Scan method">
+            <button id="tab-crawl" class="on" type="button" aria-pressed="true">Scan a URL</button>
+            <button id="tab-explore" type="button" aria-pressed="false">Explore in browser</button>
+          </div>
+
+          <div id="mode-crawl" class="mode">
+            <p class="mode-note">Reads the page and up to nine same-origin links. Best for server-rendered or static sites.</p>
+            <div class="inline">
+              <div class="field"><label for="site-url">Site URL</label><input id="site-url" type="url" inputmode="url" autocomplete="url" placeholder="https://your-app.com/"></div>
+              <button id="ingest" class="btn" type="button"><svg class="ico"><use href="#i-search"/></svg>Scan</button>
+            </div>
+            <div class="status" id="ingest-status" role="status"></div>
+          </div>
+
+          <div id="mode-explore" class="mode" hidden>
+            <p class="mode-note">Runs inside your real, rendered site, so it sees client-side UI and pages behind a login. It never presses destructive buttons or submits forms.</p>
+            <ol class="steps-help">
+              <li>Install the Perxona snippet on your site first (step 5). It needs no manifest and scans the page until a site map exists.</li>
+              <li>Sign in to your site if needed, then choose <b>Open explorer</b>. It loads your site with <code>?pxo-explore</code>.</li>
+              <li>Wait about a minute. When the dock says <b>Site map updated</b>, the map is already live for that origin.</li>
+              <li>Choose <b>Load site map</b> to review it here and mark destructive controls.</li>
+            </ol>
+            <div class="inline">
+              <div class="field"><label for="explore-url">Site URL, with snippet installed</label><input id="explore-url" type="url" inputmode="url" placeholder="https://your-app.com/"></div>
+              <button id="explore-open" class="btn" type="button"><svg class="ico"><use href="#i-external"/></svg>Open explorer</button>
+            </div>
+            <div class="inline">
+              <div class="field"><label for="explore-manifest">Manifest URL <span class="tag">Optional</span></label><input id="explore-manifest" type="url" inputmode="url" placeholder="Leave empty to use the live site map above"></div>
+              <button id="explore-load" class="btn secondary" type="button">Load site map</button>
+            </div>
+            <div class="status" id="explore-status" role="status"></div>
+          </div>
+
+          <div id="scan-viz"></div>
+
+          <div class="summary" id="kinds" hidden></div>
+
+          <div class="enrich" id="enrich-bar" hidden>
+            <label class="t" for="enrich-on"><input type="checkbox" class="switch" id="enrich-on" checked>Enrich with AI</label>
+            <button id="enrich-now" class="btn secondary sm" type="button">Enrich now</button>
+            <span class="status" id="enrich-status" role="status">Adds synonyms and example requests, so the assistant understands what people mean and not only what labels say.</span>
+          </div>
+
+          <div class="outline" id="outline" hidden>
+            <div class="outline-bar"><b>Site map</b><span><svg class="ico"><use href="#i-shield"/></svg>Checked controls ask before running</span></div>
+            <div class="tree" id="tree"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Action map -->
+      <section class="panel" id="p-3" role="tabpanel" aria-labelledby="t-3" hidden>
+        <h3>Add custom actions.</h3>
+        <p class="lede">Optional. Recipes for flows that ARIA alone cannot express. Skip this unless you need it.</p>
+        <div class="body">
+          <details class="disclosure" id="action-details">
+            <summary><span>Action map <span class="tag">Optional</span></span><svg class="ico"><use href="#i-chev"/></svg></summary>
+            <div class="inner">
+              <p>A JSON array of <code>{id, label, route, recipe:[{action, target, value}]}</code>, merged into the site map when you save.</p>
+              <textarea id="action-map" spellcheck="false" aria-label="Action map JSON" placeholder='[{"id":"annual-billing","label":"Switch to annual billing","route":"#/billing","danger":true,"recipe":[{"action":"click","target":"change-plan"},{"action":"select","target":"billing-annual"},{"action":"click","target":"billing-confirm"}]}]'></textarea>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <!-- 5. Install -->
+      <section class="panel" id="p-4" role="tabpanel" aria-labelledby="t-4" hidden>
+        <h3>Install it.</h3>
+        <p class="lede">Paste the snippet before <code>&lt;/body&gt;</code> and add your domain to the Perxona publishable key's allowlist. It loads the live site map for your origin, or scans the page itself.</p>
+        <div class="body">
+          <div class="actions">
+            <button id="generate" class="btn" type="button">Save site map &amp; generate snippet</button>
+            <button id="open-demo" class="btn secondary" type="button" disabled><svg class="ico"><use href="#i-external"/></svg>Open in demo</button>
+          </div>
+          <div class="status" id="gen-status" role="status"></div>
+
+          <div class="code">
+            <div class="code-bar"><span>HTML</span><button id="copy" class="btn sm" type="button" disabled><svg class="ico ico-copy"><use href="#i-copy"/></svg><svg class="ico ico-ok"><use href="#i-check"/></svg><span class="lbl-t">Copy</span></button></div>
+            <div class="code-empty" id="snippet-empty">Your snippet appears here after you save the site map.</div>
+            <pre class="snippet" id="snippet" hidden></pre>
+          </div>
+
+          <label class="switch-row" for="pin" style="margin:0;border-top:0;padding:0">
+            <span class="tx">Pin this manifest version<small>Adds <code>data-manifest</code>. Later explorer runs will not change this site.</small></span>
+            <input type="checkbox" class="switch" id="pin">
+          </label>
+
+          <div class="check-block">
+            <div><h4>Check your install</h4><p>Confirms which site map the snippet will load for your origin.</p></div>
+            <div class="inline">
+              <div class="field"><label for="check-url">Site URL</label><input id="check-url" type="url" inputmode="url" placeholder="https://your-app.com/"></div>
+              <button id="check" class="btn secondary" type="button">Installed? Check</button>
+            </div>
+            <div class="status" id="check-status" role="status"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="foot">
+      <button class="btn quiet" id="back" type="button" hidden>Back</button>
+      <span class="count" id="count">Step 1 of 5</span>
+      <button class="btn" id="next" type="button">Continue</button>
+    </div>
+  </div>
+</section>
+
+<footer class="site-foot">
+  <span>Perxona Operator</span>
+  <span><a href="/demo/">Live demo</a> &nbsp;&nbsp; <a href="/presentation/">How it works</a></span>
+</footer>
+
+<script src="/scan-viz/scan-viz.js"></script>
 <script src="/builder.js"></script>
 </body>
 </html>
