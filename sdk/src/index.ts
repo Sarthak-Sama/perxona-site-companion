@@ -63,7 +63,8 @@ async function boot() {
   presenter.onUnlocked(() => { if (avatarTap && !needTap) { ui.hideTap(); } avatarTap = false; });
   presenter.loadEngine(cfg).catch((e) => state.log('[presenter] engine', e)); // preload at boot; <sv-presenter> is created once it is defined
 
-  if (ds.preinit !== undefined || /[?&]pxo-preinit\b/.test(location.search)) void presenter.init(cfg); // debug: boot the avatar without waiting for the click
+  // The avatar is a floating character with a call to action next to it, so boot it as soon as the page is idle (data-preinit="off" keeps it for the click).
+  if (ds.preinit !== 'off') { const go = () => void presenter.init(cfg); if (ds.preinit !== undefined || /[?&]pxo-preinit\b/.test(location.search)) go(); else setTimeout(go, 600); }
 
   // --- speech output -------------------------------------------------------
   const recentSpoken: { text: string; at: number }[] = [];
@@ -152,7 +153,7 @@ async function boot() {
         tel.sttFinal(t);
         userSaid(t);
       },
-      onInterim: (t) => { tel.sttInterim(t); if (!presenter.talking) ui.caption('…', t); agent.activity(); },
+      onInterim: (t) => { tel.sttInterim(t); ui.setLevel(0.55 + Math.random() * 0.45); if (!presenter.talking) ui.caption('…', t); agent.activity(); },
       onState: (on) => { ui.setMic(on || stt.isOn()); if (!busy && !presenter.talking) ui.setState(on ? 'listening' : 'idle'); presenter.setListening(on); },
       onError: (e) => { tel.error('stt', e); ui.activity(`🎙 ${e}`); if (!stt.supported || e === 'not-allowed') ui.showTyping(); if (e === 'not-allowed' && needTap) ui.showTap(tapContinue); },
     });

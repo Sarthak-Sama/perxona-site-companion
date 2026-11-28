@@ -63,6 +63,7 @@ export function spotlight(el: Element, note = '', ms = 2600) {
   ring.classList.add('on');
   caption.classList.toggle('on', !!note);
   place();
+  window.dispatchEvent(new CustomEvent('pxo:focus', { detail: { el } })); // the avatar stage glides next to it (avatar/stage.ts)
   if (ms > 0) hideTimer = window.setTimeout(clearSpotlight, ms);
 }
 
@@ -71,6 +72,19 @@ export function clearSpotlight() {
   cancelAnimationFrame(raf);
   ring.classList.remove('on'); caption.classList.remove('on');
   current = null;
+  window.dispatchEvent(new CustomEvent('pxo:focus-end'));
+}
+
+/** Rects the avatar must stay clear of while a spotlight is up: the caption bubble and the confirm chip (viewport coords). */
+export function keepClear(): { l: number; t: number; r: number; b: number }[] {
+  if (!host || !current) return [];
+  const out: { l: number; t: number; r: number; b: number }[] = [];
+  for (const n of [caption, chip]) {
+    if (!n.classList.contains('on')) continue;
+    const l = parseFloat(n.style.left), t = parseFloat(n.style.top);
+    if (isFinite(l) && isFinite(t)) out.push({ l: l - 6, t: t - 6, r: l + n.offsetWidth + 6, b: t + n.offsetHeight + 6 });
+  }
+  return out;
 }
 
 function settleChip(v: boolean) {
