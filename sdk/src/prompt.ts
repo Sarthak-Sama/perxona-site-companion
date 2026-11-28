@@ -38,8 +38,8 @@ export function pickMotions(all: Motion[], max = 15): string[] {
 }
 
 function siteSection(m: LoadedManifest): string {
-  if (m.views?.length) return `# Site map (titles only; page routes in parentheses, [kind] = how a sub-view opens). Use site_map {view} to see a view's controls and find to search.
-${viewOutline(3000)}`;
+  if (m.views?.length) return `# Site map (page routes in parentheses, [kind] = how a sub-view opens, text after the dash = what you can do there). Match the user's intent to these descriptions, not only to exact titles. Use site_map {view} to see a view's controls and find to search.
+${viewOutline(4096)}`;
   return `# Site map (from the owner's manifest; hidden items are one act away)
 ${compactManifest(m)}`;
 }

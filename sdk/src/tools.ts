@@ -63,7 +63,7 @@ async function replayPath(view: View): Promise<string[]> {
   return log;
 }
 
-const briefView = (v: View) => ({ id: v.id, kind: v.kind, title: v.title, ...(v.summary ? { summary: v.summary } : {}) });
+const briefView = (v: View) => ({ id: v.id, kind: v.kind, title: v.title, ...(v.desc ? { desc: v.desc } : {}), ...(v.summary ? { summary: v.summary } : {}) });
 
 type Step = { target: string; action: ActAction; value?: string; confirmed?: boolean };
 
