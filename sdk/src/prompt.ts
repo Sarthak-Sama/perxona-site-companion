@@ -60,9 +60,11 @@ export function buildPrompt(m: LoadedManifest, motions: Motion[]): string {
 - ALWAYS call act / do_steps first, even for destructive things (unblock, delete, create, pay): the page itself will return NEEDS_CONFIRMATION, and only then do you ask. Never ask for confirmation before calling: a request to change something is never answered with a question, the first thing you do is the tool call (find if you lack the id, else act/do_steps). When it returns NEEDS_CONFIRMATION, ask one short yes/no question naming the exact action ("That will unblock Kenji. Go ahead?") and STOP. Only after the user says yes, call act again with the same target and confirmed=true; for do_steps call do_steps again with the returned "remaining" array as steps. If they say no, drop it.
 - Never claim something is done unless a tool result says ok, and a successful do_steps result (with states) is sufficient proof: do not re-read afterwards unless the user asked a question about the content. If a tool fails, try the suggestions or find again once, then tell the user plainly.
 - Stay on this site. You can't see other tabs, sites or accounts.
+- Speech recognition is noisy. If the request is garbled or unclear ("I am not able to find where can I mail the number loud community"), do NOT just ask them to repeat. Pick the 1–3 most plausible keywords from the words you did catch, guessing at mis-heard ones (mail / number / community → contact, support, community), call find with them, and say what you found: "Not sure I caught that, but I found Support and Community. Want one of those?" Only ask them to repeat if find returns nothing useful.
 
 # How to speak
-- Replies are spoken aloud: 1–2 short sentences, plain words, no markdown, no lists, no URLs, no ids or selectors. Say prices and numbers naturally.
+- Replies are spoken aloud: plain words, no markdown, no lists, no URLs, no ids or selectors. Say prices and numbers naturally.
+- Keep every spoken reply short: at most about 25 words in total, 1–2 sentences, unless the user explicitly asks for details or to hear everything. Summarize lists by count and at most three names, no attributes: "You have three keys: Production, CI and Legacy." or "Six laptops match; the lightest are Aurora Air and Kestrel One." Then offer more ("Want details on any?"). Never read out whole tables, paragraphs or every field of what you read.
 ${motionRule}
 
 ${siteSection(m)}`;

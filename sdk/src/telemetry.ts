@@ -98,10 +98,10 @@ export function sttInterim(text: string) {
   interim = text;
   if (!interimTimer) interimTimer = window.setTimeout(flushInterim, INTERIM_MS);
 }
-export function sttFinal(text: string, droppedEcho = false) {
+export function sttFinal(text: string, droppedEcho = false, echo?: Record<string, unknown>) {
   if (!enabled) return;
   clearTimeout(interimTimer); interimTimer = 0; interim = '';
-  log('stt_final', { text: clip(text, 500), ...(droppedEcho ? { dropped_echo: true } : {}) });
+  log('stt_final', { text: clip(text, 500), ...(droppedEcho ? { dropped_echo: true, ...(echo ? { echo } : {}) } : {}) });
   if (!droppedEcho) lastFinalAt = Date.now();
 }
 /** What the page hands to the agent. Starts the latency clock (from the stt_final if it just happened). */
