@@ -1,4 +1,4 @@
-# Perxona Site Operator — CONTRACT
+# Be the Dictator — CONTRACT
 
 Single source of truth. If code disagrees with this file, fix the code (or update this file deliberately).
 

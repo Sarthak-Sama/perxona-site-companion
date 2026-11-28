@@ -1,4 +1,4 @@
-# Perxona Site Operator
+# Be the Dictator
 
 A drop-in, voice-controlled operator for any website. One `<script>` tag adds a 3D Perxona avatar. Visitors say what they want ("who have I blocked?", "switch billing to annual"). The avatar finds buried settings, clicks through tabs, accordions and modals, highlights each step while it talks, and asks before anything destructive.
 

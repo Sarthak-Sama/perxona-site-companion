@@ -1,4 +1,4 @@
-# Perxona theme: the tactile toy box
+# Be the Dictator theme
 
 Concept: your site gets a companion. A yellow blob character with navy ink outlines lives in a world of chunky, pressable controls. Everything feels physical: thick borders, hard offset shadows that collapse when pressed, springy motion. The scan happens on a navy "x-ray" stage.
 

@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Talk to a website | Perxona</title>
+  <title>Talk to a website | Be the Dictator</title>
+  <link rel="icon" href="/assets/blob.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
   <script src="./app.js" defer></script>
   <script src="./prefill.js" defer></script>
@@ -11,8 +12,8 @@
 <body>
   <main class="shell">
     <header class="brand">
-      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
-      <span>Perxona</span>
+      <img src="/assets/blob.svg" alt="" width="28" height="28">
+      <span>Be the Dictator</span>
     </header>
     <section class="workspace" aria-label="Website voice demo">
       <form id="site-form" class="site-form">
@@ -37,7 +38,7 @@
           <div id="intake" class="intake">
             <div class="intake-content">
               <h1>Talk to a website</h1>
-              <p>Open a public page, then ask Perxona to find, read, or navigate it.</p>
+              <p>Open a public page, then ask Be the Dictator to find, read, or navigate it.</p>
               <div class="examples" aria-label="Example websites">
                 <button type="button" data-site="https://en.wikipedia.org/wiki/Voice_user_interface">Wikipedia</button>
                 <button type="button" data-site="https://developer.mozilla.org/en-US/">MDN Web Docs</button>
@@ -45,9 +46,9 @@
             </div>
           </div>
           <iframe id="live" title="Live website session" tabindex="-1" sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" hidden></iframe>
-          <aside id="assistant" class="assistant" aria-label="Perxona voice assistant" hidden>
+          <aside id="assistant" class="assistant" aria-label="Be the Dictator voice assistant" hidden>
             <div class="assistant-head">
-              <div><strong>Perxona</strong><span id="voice-status" class="voice-status">Ready</span></div>
+              <div><strong>Be the Dictator</strong><span id="voice-status" class="voice-status">Ready</span></div>
               <button id="collapse" class="text-button" type="button" aria-label="Hide avatar" aria-controls="avatar-stage" aria-expanded="true">Hide</button>
             </div>
             <div id="avatar-stage" class="avatar-stage">

@@ -1,7 +1,7 @@
 // npm run build:hosted && node scripts/e2e-hosted.mjs
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { extname, resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { POST } from '../api/hosted-browser.js';
 import { runBrowserTool, siteDomain, siteUrl } from '../lib/hosted-browser.js';
@@ -125,12 +125,16 @@ async function verifyHostedUI(browser, width, height) {
       return route.fulfill({ contentType: 'text/event-stream', body: sse(delta) });
     }
     const pathname = url.pathname === '/hosted-demo/' ? '/hosted-demo/index.html' : url.pathname;
-    const type = pathname.endsWith('.css') ? 'text/css' : pathname.endsWith('.js') ? 'text/javascript' : 'text/html';
+    const type = {
+      '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml',
+    }[extname(pathname)] || 'text/html';
     return route.fulfill({ contentType: type, body: await readFile(new URL('../public' + pathname, import.meta.url)) });
   });
 
   await page.goto(base + '/hosted-demo/');
   await page.locator('h1').waitFor();
+  assert.match(await page.title(), /Be the Dictator/);
+  assert.equal(await page.locator('.brand img').evaluate(img => img.naturalWidth > 0), true);
   await page.keyboard.press('Tab');
   assert.equal(await page.locator('#site-url').evaluate(el => el === document.activeElement && el.matches(':focus-visible')), true);
   const open = page.getByRole('button', { name: 'Open site' });
@@ -143,7 +147,7 @@ async function verifyHostedUI(browser, width, height) {
   await page.getByText('The demo access code is incorrect.').waitFor();
   await page.getByLabel('Demo access code').fill(code);
   await open.click();
-  await page.getByRole('complementary', { name: 'Perxona voice assistant' }).waitFor();
+  await page.getByRole('complementary', { name: 'Be the Dictator voice assistant' }).waitFor();
   await page.frameLocator('#live').getByRole('heading', { name: 'Public documentation' }).waitFor();
   await page.locator('sv-presenter').getByText('Mock avatar').waitFor();
   const boxes = await page.locator('#assistant, #live').evaluateAll(els =>

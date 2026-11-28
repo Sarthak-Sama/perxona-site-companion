@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Perxona: your site, operated by voice</title>
-<meta name="description" content="How Perxona works, in plain words: a voice companion that finds buried settings on any website and does them for the visitor.">
+<title>Be the Dictator | Your site, operated by voice</title>
+<meta name="description" content="See how Be the Dictator finds buried settings on a website and operates them for visitors by voice.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="/assets/blob.svg" type="image/svg+xml">
 <script>
@@ -46,7 +46,7 @@
 
 <div class="bar" aria-hidden="true"><i id="bar"></i></div>
 <header class="top">
-  <a class="mark" href="#title" aria-label="Perxona, back to start"><img src="/assets/blob.svg" alt="">Perxona</a>
+  <a class="mark" href="#title" aria-label="Be the Dictator, back to start"><img src="/assets/blob.svg" alt="">Be the Dictator</a>
   <div class="here" id="here" aria-live="off">1 / 13</div>
 </header>
 <nav class="rail" id="rail" aria-label="Sections"></nav>
@@ -57,7 +57,7 @@
 <section class="stop" id="title" data-n="1" data-title="Title">
   <div class="wrap">
     <h1>Your site,<br>operated by voice.</h1>
-    <p class="lede">Perxona is a companion that lives on your website. A visitor says what they want. It finds the setting, clicks through, and does it.</p>
+    <p class="lede">Be the Dictator is a companion that lives on your website. A visitor says what they want. It finds the setting, clicks through, and does it.</p>
     <div class="t-art">
       <svg class="fig" viewBox="0 0 800 450" role="img" aria-label="A website with a floating companion avatar. A visitor asks to switch billing to annual and the companion confirms.">
         <rect class="box" x="1" y="1" width="798" height="440" rx="18"/>
@@ -195,7 +195,7 @@
   <div class="wrap split">
     <div>
       <h2>First, it learns your site.</h2>
-      <p class="lede">Perxona keeps a map of every page, tab, accordion and dialog, and the controls inside them. So it never has to guess where a setting lives.</p>
+      <p class="lede">Be the Dictator keeps a map of every page, tab, accordion and dialog, and the controls inside them. So it never has to guess where a setting lives.</p>
       <p class="pathline">To reach <b>Unblock Kenji</b> the map says: <code>Settings, Privacy, Safety, Blocked accounts</code>. The companion opens each one for you.</p>
       <details class="hood"><summary class="btn ghost sm">Under the hood</summary><div class="body">
         <p>The map is a &#8220;site graph&#8221; (Manifest v2). Each view has a kind, a parent, and the list of opener controls to click to get there. Each control knows its view.</p>
@@ -615,7 +615,7 @@
   <div class="wrap split">
     <div>
       <h2>Navigate away. It keeps going.</h2>
-      <p class="lede">On sites where every click loads a new page, Perxona carries the conversation and any unfinished steps across, then picks up where it stopped. No second greeting.</p>
+      <p class="lede">On sites where every click loads a new page, Be the Dictator carries the conversation and any unfinished steps across, then picks up where it stopped. No second greeting.</p>
       <details class="hood"><summary class="btn ghost sm">Under the hood</summary><div class="body">
         <p>While active, the session (history, mic state, and the pending task) lives in <code>sessionStorage</code> for that site. It is saved before any navigation the agent starts, and on <code>pagehide</code>.</p>
         <p>On the next page, a session younger than 10 minutes restores itself and the model gets a note that the page loaded. The <b>End</b> button clears everything.</p>

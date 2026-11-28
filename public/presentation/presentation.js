@@ -1,4 +1,4 @@
-/* Perxona presentation: navigation, progress, and the few figures that need a clock. No dependencies. */
+/* Presentation navigation, progress and animated figures. No dependencies. */
 (function () {
   'use strict';
   var NS = 'http://www.w3.org/2000/svg';

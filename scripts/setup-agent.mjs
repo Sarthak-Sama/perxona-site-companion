@@ -46,7 +46,7 @@ for (const t of TOOLS) {
   console.log(`tool ${t.tool_config.name} → ${res.id}`);
 }
 const agent = await call('POST', '/agents/create', {
-  name: 'Perxona Site Operator',
+  name: 'Be the Dictator',
   conversation_config: {
     agent: { first_message: '', language: 'en', prompt: { prompt: BASE_PROMPT, llm: LLM, tool_ids: toolIds, temperature: 0.2 } },
     tts: { voice_id: process.env.ELEVENLABS_VOICE_ID || '21m00Tcm4TlvDq8ikWAM', model_id: 'eleven_flash_v2_5' },

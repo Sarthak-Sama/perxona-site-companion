@@ -1,4 +1,4 @@
-/* Perxona builder. Concept: a tactile toy box. A yellow companion, navy ink outlines,
+/* Site builder. A yellow companion, navy ink outlines,
    pressable chunky controls with hard offset shadows, and a navy "x-ray" stage where the scan happens. */
 /* Tokens live in /assets/theme.css (linked before this file). */
 
@@ -69,6 +69,7 @@ textarea { min-height: 120px; padding: 12px 14px; font: 13px/1.5 var(--mono); re
 
 /* The companion character (shared by peeker, stage and bubble face) */
 .blob-body { fill: var(--sun); stroke: var(--char); stroke-width: 7; }
+.blob-moustache { fill: var(--char); }
 .peeker, .stage-blob, .mb-face { position: relative; --lx: 0; --ly: 0; }
 .peeker svg, .stage-blob svg, .mb-face svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .eye { position: absolute; top: 37%; width: 15%; height: 20%; border-radius: 50%; background: var(--char); transform: translate(calc(var(--lx) * 18%), calc(var(--ly) * 14%)); transition: transform 0.18s var(--ease); animation: blink 5.5s infinite; }
