@@ -11,7 +11,7 @@ export async function POST(req) {
   try { m = await req.json(); } catch { return fail(400, 'bad json'); }
   if (!m || !Array.isArray(m.controls)) return fail(400, 'manifest.controls required');
   const body = JSON.stringify(m);
-  if (body.length > 64_000) return fail(413, 'manifest too large');
+  if (body.length > 512_000) return fail(413, 'manifest too large');
   const id = randomUUID().slice(0, 12);
   const origin = new URL(req.url).origin;
   if (useBlob()) {
