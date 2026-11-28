@@ -120,6 +120,7 @@
 <div class="overlay" id="create-key-modal" role="dialog" aria-modal="true" aria-label="Create API key" hidden><div class="modal"><div class="modal-head"><h2>Create API key</h2><button type="button" class="icon-btn" aria-label="Close" data-close data-op="close-create-key-modal">&times;</button></div><div class="modal-body"><div class="field"><label for="f-key-name">Key name</label><input id="f-key-name" name="key-name" type="text" data-op="key-name" placeholder="e.g. Staging server"></div><div class="field"><label for="f-key-scope">Scope</label><select id="f-key-scope" name="key-scope" data-op="key-scope"><option value="read-only" selected>read-only</option><option value="read-write">read-write</option><option value="admin">admin</option></select></div><p class="muted">Admin keys can manage billing and members.</p></div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-op="key-cancel" data-close>Cancel</button><button type="button" class="btn btn-primary" data-op="key-create" data-danger>Create</button></div></div></div>
 <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
 <script src="demo.js"></script>
-<script src="/sdk/operator.js" data-manifest="/demo/manifest.json" async></script>
+<script src="/sdk/operator.js" data-manifest="/demo/manifest.json" data-voice-mode="eleven"
+  data-voice="g7LVvkPWALzPxOQbF6OE" data-greeting="Hey, I’m Perxona! Want me to find something for you?" async></script>
 </body>
 </html>

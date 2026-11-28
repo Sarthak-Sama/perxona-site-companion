@@ -107,7 +107,7 @@ async function boot() {
   agent.configure({
     api: API,
     prompt: buildPrompt(state.manifest, cfg.motions ?? []),
-    firstMessage: FIRST_MESSAGE,
+    firstMessage: ds.greeting?.trim() || FIRST_MESSAGE,
     clientTools: ct,
     pageNote: currentRoute,
     // Full text of each LLM turn: caption + event (speech already went out sentence by sentence via onAgentDelta).
