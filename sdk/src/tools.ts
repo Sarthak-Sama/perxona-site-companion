@@ -1,7 +1,7 @@
 import type { ActAction, View } from './types';
 import { state, sleep, clean } from './state';
 import { snapshot, labelOf, idOf, mainRoot, currentRoute, isVisible } from './dom/snapshot';
-import { resolve, resolveRegion, search, searchViews, controlById } from './dom/resolve';
+import { resolve, resolveRegion, search, searchViews, controlById, matchEvidence, compatible } from './dom/resolve';
 import { findView, topViews, childViews, controlsOfView, viewOfControl } from './dom/views';
 import { reveal, navigate, samePath, revealMissing } from './dom/reveal';
 import * as session from './session';
@@ -73,7 +73,7 @@ type Step = { target: string; action: ActAction; value?: string; confirmed?: boo
 /** A manifest control that lives on another full page (path route): where to navigate to reach it. */
 function onOtherPage(target: string): string | null {
   const best = search(target)[0];
-  const c = controlById(target) ?? (best && best.score >= 1.5 ? controlById(best.id) : undefined);
+  const c = controlById(target) ?? (best && best.score >= 1.5 && matchEvidence(target, `${best.label} ${best.id}`) ? controlById(best.id) : undefined);
   return c && c.route.startsWith('/') && !samePath(c.route) ? c.route : null;
 }
 
@@ -83,21 +83,22 @@ const navigatedOut = (route: string) => out({ ok: true, navigated: route, note: 
 async function actCore({ target, action, value, confirmed }: Step, pace = 600, remaining?: Step[]): Promise<string> {
   const c = controlById(target);
   if (c?.recipe?.length && action === 'click') return tools.run_recipe({ id: c.id, confirmed });
-  let el = resolve(target);
+  let el = resolve(target, action);
   const opened: string[] = [];
   if (!el) {
     const route = onOtherPage(target);
     if (route) {
       const stayed = await navigate(route, { remaining: remaining ?? [{ target, action, value }] });
       if (!stayed || session.navigatingTo()) return navigatedOut(route);
-      el = resolve(target); // SPA route change: the target may exist now
+      el = resolve(target, action); // SPA route change: the target may exist now
     }
   }
-  if (!el) {
-    // Not in the DOM (conditionally rendered): replay the manifest view path to open it, then re-resolve.
-    const m = await revealMissing(target);
-    if (!m) return notFound(target);
-    el = m.el; opened.push(...m.opened);
+  if (!el || !compatible(el, action)) {
+    // Not in the DOM (conditionally rendered), or only an element the action can't work on matched: replay the manifest
+    // view path to open a compatible one. An incompatible best match stays the fallback.
+    const m = await revealMissing(target, action, !!el);
+    if (m && (!el || compatible(m.el, action))) { el = m.el; opened.push(...m.opened); }
+    else if (!el) return notFound(target);
   }
   opened.push(...(await reveal(el)));
   if (session.navigatingTo()) return navigatedOut(session.navigatingTo());
@@ -107,7 +108,7 @@ async function actCore({ target, action, value, confirmed }: Step, pace = 600, r
     const view = ctl && viewOfControl(ctl.id);
     if (view?.path.length) {
       opened.push(...(await replayPath(view)));
-      el = resolve(target) ?? el;
+      el = resolve(target, action) ?? el;
     }
   }
   const label = labelOf(el);

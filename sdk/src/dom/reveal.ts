@@ -1,7 +1,7 @@
 import { sleep, clean, state } from '../state';
-import type { ManifestControl, View } from '../types';
+import type { ActAction, ManifestControl, View } from '../types';
 import { labelOf, isVisible, currentRoute, allInteractive, IGNORE } from './snapshot';
-import { resolve, controlById, search } from './resolve';
+import { resolve, controlById, search, matchEvidence, roleCompatible } from './resolve';
 import { controlFor } from './guard';
 import { viewOfControl } from './views';
 import * as session from '../session';
@@ -152,7 +152,8 @@ export async function replayViewPath(view: View, done?: () => boolean): Promise<
     if (!(await navigate(view.route))) return log;
     log.push(`page ${view.route}`);
   }
-  const openerEl = (id: string) => { const c = controlById(id); return (c && findControlEl(c)) || resolve(id); };
+  // A manifest control's recorded selector can be stale/positional (it then matches an unrelated element): trust only a label-verified match.
+  const openerEl = (id: string) => { const c = controlById(id); return c ? findControlEl(c) ?? q(`[data-op-id="${CSS.escape(id)}"]`) : resolve(id); };
   for (let i = 0; i < view.path.length; i++) {
     if (done?.()) break;
     const opener = openerEl(view.path[i]);
@@ -170,18 +171,28 @@ export async function replayViewPath(view: View, done?: () => boolean): Promise<
   return log;
 }
 
-/** The target is not in the DOM at all (conditional rendering). Find it in the manifest, open its view, re-resolve. */
-export async function revealMissing(target: string): Promise<{ el: Element; opened: string[] } | null> {
+/**
+ * The target is not in the DOM (conditional rendering), or only an incompatible element matched. Find a manifest control
+ * for it (same minimum-evidence rule as resolve), open its view, re-resolve. With `action`, controls whose role can take
+ * it win; `compatibleOnly` refuses the others.
+ */
+export async function revealMissing(target: string, action?: ActAction, compatibleOnly = false): Promise<{ el: Element; opened: string[] } | null> {
   const t = clean(target);
   if (!t) return null;
   const want = norm(t);
+  const cands: ManifestControl[] = [];
+  const byId = controlById(t); if (byId) cands.push(byId);
   const byLabel = state.manifest.controls.filter((x) => norm(x.label) === want);
-  let c = controlById(t) ?? (byLabel.length === 1 ? byLabel[0] : undefined);
-  if (!c) { const m = search(t)[0]; if (m && m.score >= 1.5) c = controlById(m.id); }
+  if (byLabel.length === 1 || (action && byLabel.some((x) => roleCompatible(x.role, action)))) cands.push(...byLabel);
+  for (const m of search(t)) {
+    if (m.score < 1.5 || !matchEvidence(t, `${m.label} ${m.id}`)) continue;
+    const mc = controlById(m.id); if (mc) cands.push(mc);
+  }
+  const c = cands.find((x) => roleCompatible(x.role, action)) ?? (compatibleOnly ? undefined : cands[0]);
   if (!c) return null;
   const view = viewOfControl(c.id);
-  if (!view) return null;
-  const opened = await replayViewPath(view, () => { const e = findControlEl(c!); return !!e && isVisible(e); });
+  let opened: string[] = [];
+  if (view) opened = await replayViewPath(view, () => { const e = findControlEl(c); return !!e && isVisible(e); });
   const el = findControlEl(c);
   return el ? { el, opened } : null;
 }

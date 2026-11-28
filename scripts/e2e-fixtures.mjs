@@ -47,12 +47,14 @@ const ctl = (m, label) => m.controls.find((c) => c.label.replace(/^\W+\s*/, '') 
 const openerLabels = (m, v) => v.path.map((id) => m.controls.find((c) => c.id === id)?.label ?? `?${id}`);
 
 // ---- page helpers -----------------------------------------------------------------------------------------------
+// `?pxo-debug` exposes PerxonaOperator.noteUserYes; the query goes before any hash, the path stays.
+const withDebug = (u) => { const x = new URL(u); x.searchParams.set('pxo-debug', '1'); return x.toString(); };
 async function openPage(url, manifest, viewport = { width: 1280, height: 900 }) {
   const ctx = await browser.newContext({ viewport });
   await ctx.route('**/fixtures/*/manifest.json', (r) => r.fulfill({ json: manifest }));
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.log('  [pageerror]', e.message));
-  await page.goto(url);
+  await page.goto(withDebug(url));
   await page.waitForFunction(() => window.PerxonaOperator?.tools, null, { timeout: 20000 });
   await page.waitForTimeout(400);
   return { page, close: () => ctx.close() };

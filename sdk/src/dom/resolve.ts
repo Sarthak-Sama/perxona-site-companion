@@ -1,4 +1,4 @@
-import type { Match, ManifestControl, View, ViewKind } from '../types';
+import type { ActAction, Match, ManifestControl, View, ViewKind } from '../types';
 import { state, clean } from '../state';
 import { allInteractive, idOf, isVisible, labelOf, roleOf, currentRoute } from './snapshot';
 import { isDanger } from './guard';
@@ -11,10 +11,28 @@ const STOP = new Set(['the', 'a', 'an', 'my', 'to', 'of', 'and', 'or', 'for', 'i
 const stem = (t: string) => (t.length > 4 ? t.replace(/(ing|ed|er|es|ly|s)$/, '') : t).replace(/e$/, '').replace(/(.)\1$/, '$1');
 const tokens = (s: string) => norm(s).split(/[\s-]+/).filter((t) => t && !STOP.has(t));
 
-/** A fuzzy label match is only trusted if some query token of length >= 3 equals or prefixes a token of the label. */
-function sharesToken(query: string, label: string): boolean {
+/**
+ * Minimum evidence for any fuzzy match (live DOM, manifest, suggestions): some query token of length >= 3 must equal or
+ * prefix a token of the label. Every fuzzy path (resolve, revealMissing, onOtherPage) must apply this same rule.
+ */
+export function matchEvidence(query: string, label: string): boolean {
   const h = tokens(label);
   return tokens(query).some((t) => t.length >= 3 && h.some((x) => x === t || x.startsWith(t) || (x.length >= 3 && t.startsWith(x))));
+}
+
+const ROLES: Partial<Record<ActAction, string[]>> = {
+  fill: ['textbox', 'searchbox', 'textarea', 'contenteditable'],
+  select: ['select', 'radio', 'checkbox', 'listbox', 'option', 'radiogroup', 'combobox'],
+  toggle: ['switch', 'checkbox', 'button'],
+};
+/** Can an element of this role take this action? (click / highlight: anything; unknown role: assume yes). */
+export function roleCompatible(role: string | undefined, action?: ActAction): boolean {
+  const ok = action && ROLES[action];
+  return !ok || !role || ok.includes(role);
+}
+export function compatible(el: Element, action?: ActAction): boolean {
+  if (action === 'fill' && ((el as HTMLElement).isContentEditable || el.querySelector('input:not([type=checkbox]):not([type=radio]), textarea'))) return true;
+  return roleCompatible(roleOf(el), action);
 }
 
 function score(query: string, hay: string): number {
@@ -40,8 +58,8 @@ export function controlById(id: string): ManifestControl | undefined {
 
 const q = (sel: string) => { try { return document.querySelector(sel); } catch { return null; } };
 
-/** Resolve a target string into a live element. */
-export function resolve(target: string): Element | null {
+/** Resolve a target string into a live element. With `action`, compatible elements win; an incompatible best match is only the fallback. */
+export function resolve(target: string, action?: ActAction): Element | null {
   const t = clean(target);
   if (!t) return null;
   const byOpId = q(`[data-op-id="${CSS.escape(t)}"]`); if (byOpId) return byOpId;
@@ -50,20 +68,26 @@ export function resolve(target: string): Element | null {
   if (c?.selector) { const el = q(c.selector); if (el) return el; }
   if (/^[#.\[]|^[a-z]+[#.\[]/i.test(t)) { const el = q(t); if (el) return el; }
   const byId = document.getElementById(t); if (byId) return byId;
-  // Fuzzy label: prefer current page + visible.
+  // Fuzzy label: prefer exact > prefix, current page + visible, and elements the action can work on.
   let best: Element | null = null; let bestScore = 0;
+  let fit: Element | null = null; let fitScore = 0;
   for (const el of allInteractive()) {
     const lbl = labelOf(el);
     let s = score(t, lbl);
     if (!s) continue;
     if (isVisible(el)) s += 0.5;
+    if (s < 1.5 || !matchEvidence(t, lbl)) continue;
     if (s > bestScore) { bestScore = s; best = el; }
+    if (s > fitScore && compatible(el, action)) { fitScore = s; fit = el; }
   }
-  if (best && bestScore >= 1.5 && sharesToken(t, labelOf(best))) return best;
+  if (fit) return fit;
   // Manifest label fuzzy
-  const m = search(t)[0];
-  if (m && m.score >= 1.5 && sharesToken(t, `${m.label} ${m.id}`)) { const c2 = controlById(m.id); const el = c2?.selector ? q(c2.selector) : q(`[data-op="${m.id}"]`); if (el) return el; }
-  return null;
+  for (const m of search(t)) {
+    if (m.score < 1.5 || !matchEvidence(t, `${m.label} ${m.id}`) || !roleCompatible(m.role, action)) continue;
+    const c2 = controlById(m.id); const el = c2?.selector ? q(c2.selector) : q(`[data-op="${m.id}"]`);
+    if (el && compatible(el, action)) return el;
+  }
+  return best;
 }
 
 /** Find any region/element (for read): also considers headings, sections, tables. */
