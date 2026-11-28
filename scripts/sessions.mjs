@@ -87,7 +87,7 @@ for (const s of sessions) {
       return `${e.name}${brief ? `(${clip(brief, 28)})` : ''} ${e.ms}ms${conf ? ' CONFIRM?' : ''}${bad ? ' FAIL:' + clip(r.error ?? '', 36) : ''}`;
     });
     const spoken = t.evs.filter((e) => e.type === 'speak_start').map((e) => e.text);
-    const said = clip(llm.map((e) => e.text).filter(Boolean).join(' ') || spoken.join(' '), 150);
+    const said = clip((llm.map((e) => e.text).filter(Boolean).join(' ') || spoken.join(' ')).replace(/\[MOTION[^\]]*\]?/g, '').replace(/\s{2,}/g, ' ').trim(), 150); // cues are noise here (raw log keeps them)
     const isYesNo = text.length < 40 && (YES.test(text) || /\b(no|nope|cancel|stop)\b/i.test(text));
     if (!tools.length && !isYesNo) noTool.push(t.n);
     if (isYesNo && YES.test(text) && !tools.length && confirms.length) flags.push(`turn ${t.n}: "${clip(text, 20)}" after a confirm request but NO tool call (action not executed?)`);
@@ -106,7 +106,7 @@ for (const s of sessions) {
   if (!req && resolved) flags.push(`confirmation: ${resolved} yes/no without a request`);
   if (req > 2 && confResults > req) flags.push(`confirmation: NEEDS_CONFIRMATION returned ${confResults}x for ${req} request(s) (re-asked?)`);
   for (let i = 1; i < states.length; i++) if (states[i] === 'requested' && states[i - 1] === 'requested') { flags.push('confirmation: re-requested without an answer'); break; }
-  if (echo.length) flags.push(`echo drops: ${echo.length} (${echo.slice(0, 3).map((e) => `"${clip(e.text, 25)}"`).join(', ')})`);
+  if (echo.length) flags.push(`echo drops: ${echo.length} (${echo.slice(0, 3).map((e) => `"${clip(e.text, 25)}"${e.echo ? ` run=${e.echo.run} ratio=${e.echo.ratio}` : ''}`).join(', ')})`);
   if (noTool.length) flags.push(`no tool call in turn(s) ${noTool.join(',')}`);
   if (noAudio.length) flags.push(`no speech started in turn(s) ${noAudio.join(',')}`);
   const rep = [...failCount].filter(([, n]) => n >= 2).map(([k, n]) => `${k} x${n}`);

@@ -17,6 +17,7 @@ import { explore } from './explore/explore';
 import * as tel from './telemetry';
 import { loadManifest, watchRoutes, manifestInfo } from './manifest';
 import * as session from './session';
+import { checkEcho, stripMotion } from './voice/echo';
 
 const script = (document.currentScript as HTMLScriptElement | null) ?? document.querySelector<HTMLScriptElement>('script[src*="operator.js"]');
 const ds: Record<string, string | undefined> = { ...(script?.dataset ?? {}) };
@@ -67,11 +68,13 @@ async function boot() {
 
   // --- speech output -------------------------------------------------------
   const recentSpoken: { text: string; at: number }[] = [];
+  let talkStoppedAt = 0; // when the avatar last went from talking to silent (echo tail window)
   tts.configure({
     api: API, voiceId, mode: voiceMode,
     onSpeak: (t) => { tel.setSpeechText(t); recentSpoken.push({ text: t.toLowerCase(), at: Date.now() }); if (recentSpoken.length > 8) recentSpoken.shift(); },
   });
   presenter.onPerformance((s) => {
+    if (s !== 'Talking') talkStoppedAt = Date.now();
     if (s === 'Talking') ui.setState('talking');
     else if (s === 'Idle' || s === 'Listening') ui.setState(busy ? 'thinking' : stt.isOn() ? 'listening' : 'idle');
   });
@@ -97,14 +100,14 @@ async function boot() {
     pageNote: currentRoute,
     // Full text of each LLM turn: caption + event (speech already went out sentence by sentence via onAgentDelta).
     onAgentText: (raw) => {
-      window.dispatchEvent(new CustomEvent('pxo:agent', { detail: raw }));
-      ui.caption(tts.stripCues(cleanCues(raw)));
+      window.dispatchEvent(new CustomEvent('pxo:agent', { detail: stripMotion(raw) }));
+      ui.caption(stripMotion(raw)); // never show [MOTION …] cues (also a half-streamed one) in captions
     },
     onAgentDelta: (sentence, full) => {
-      window.dispatchEvent(new CustomEvent('pxo:delta', { detail: sentence }));
+      window.dispatchEvent(new CustomEvent('pxo:delta', { detail: stripMotion(sentence) }));
       spokenThisTurn = true;
       clearTimeout(fillerTimer);
-      ui.caption(tts.stripCues(cleanCues(full)));
+      ui.caption(stripMotion(full));
       tts.say(cleanCues(sentence));
     },
     onDone: () => { clearTimeout(fillerTimer); setBusy(false); session.persist(); },
@@ -117,15 +120,9 @@ async function boot() {
   hooks.onChipConfirm = () => { tel.log('confirm', { state: 'yes_chip' }); userSaid('Yes, confirmed. Go ahead.', true); };
 
   // --- user input ----------------------------------------------------------
-  const tokens = (s: string) => s.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter((w) => w.length > 2);
-  function isEcho(t: string) {
-    const recent = recentSpoken.filter((r) => Date.now() - r.at < 15_000).map((r) => r.text).join(' ');
-    if (!recent) return false;
-    const words = tokens(t); if (!words.length) return false;
-    const pool = new Set(tokens(recent));
-    const overlap = words.filter((w) => pool.has(w)).length / words.length;
-    return overlap >= 0.6 && (presenter.talking || overlap >= 0.85);
-  }
+  // Echo = the mic picked up the avatar itself. Only while it is talking (or <800 ms after) AND the text is a near-verbatim copy
+  // of what it just said (voice/echo.ts). Otherwise it is the user, including a barge-in.
+  const echoCheck = (t: string) => checkEcho({ transcript: t, spoken: recentSpoken, speaking: presenter.talking, stoppedAt: talkStoppedAt, now: Date.now() });
 
   function userSaid(text: string, fromChip = false) {
     const t = text.trim(); if (!t) return;
@@ -145,16 +142,30 @@ async function boot() {
     agent.send(t).catch((e) => { setBusy(false); ui.activity(`⚠️ ${e.message}`); tel.error('send', e); });
   }
 
+  let sttGaveUp = false; // unsupported browser / denied permission: said once, typed input shown, never repeated
+  let lastSttError = '';
+  const giveUpOnVoice = (why: string) => {
+    ui.showTyping();
+    if (sttGaveUp) return;
+    sttGaveUp = true; ui.setMic(false);
+    ui.activity(why); tel.error('stt', why);
+  };
   function startMic() {
+    if (!stt.supported) { giveUpOnVoice("Voice input isn't supported in this browser — type here, or use Chrome/Safari"); return; }
     stt.start({
       onFinal: (t) => {
-        if (isEcho(t)) { state.log('[stt] dropped echo:', t); tel.sttFinal(t, true); return; }
+        const echo = echoCheck(t);
+        if (echo.echo) { state.log('[stt] dropped echo:', t, echo); tel.sttFinal(t, true, { reason: echo.reason, run: echo.run, ratio: +echo.ratio.toFixed(2), words: echo.words }); return; }
         tel.sttFinal(t);
         userSaid(t);
       },
       onInterim: (t) => { tel.sttInterim(t); if (!presenter.talking) ui.caption('…', t); agent.activity(); },
       onState: (on) => { ui.setMic(on || stt.isOn()); if (!busy && !presenter.talking) ui.setState(on ? 'listening' : 'idle'); presenter.setListening(on); },
-      onError: (e) => { tel.error('stt', e); ui.activity(`🎙 ${e}`); if (!stt.supported || e === 'not-allowed') ui.showTyping(); if (e === 'not-allowed' && needTap) ui.showTap(tapContinue); },
+      onError: (e) => {
+        if (e === 'not-allowed' || e === 'service-not-allowed') { if (needTap) ui.showTap(tapContinue); giveUpOnVoice('Microphone is blocked — type here, or allow the mic and reload'); return; }
+        if (e === lastSttError) return; // same error again (the recognizer restarts itself): don't repeat
+        lastSttError = e; tel.error('stt', e); ui.activity(`🎙 ${e}`);
+      },
     });
     ui.setMic(true);
   }
