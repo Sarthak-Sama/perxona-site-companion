@@ -4,7 +4,7 @@ const CSS_TEXT = `
   background:linear-gradient(160deg,#1b1838,#0f0e22);border-radius:20px;box-shadow:0 18px 50px rgba(10,8,40,.45),0 0 0 1px rgba(255,255,255,.08);overflow:hidden;transition:width .25s,height .25s}
 #pxo-dock *{box-sizing:border-box}
 #pxo-dock .pxo-stage{position:relative;height:280px;background:radial-gradient(120% 90% at 50% 10%,#3a2f86 0,#15122e 70%)}
-#pxo-dock sv-presenter{display:block;width:100%;height:100%}
+#pxo-dock sv-presenter{display:block;width:100%;height:100%;position:relative;z-index:0}
 #pxo-dock .pxo-ring{position:absolute;inset:8px;border-radius:14px;pointer-events:none;box-shadow:inset 0 0 0 2px transparent;transition:box-shadow .3s}
 #pxo-dock[data-state=listening] .pxo-ring{box-shadow:inset 0 0 0 2px #39d98a}
 #pxo-dock[data-state=thinking] .pxo-ring{box-shadow:inset 0 0 0 2px #ffb547;animation:pxo-pulse 1s infinite}
@@ -13,7 +13,12 @@ const CSS_TEXT = `
 #pxo-dock .pxo-pill{position:absolute;left:12px;top:12px;padding:3px 9px;border-radius:99px;background:rgba(0,0,0,.45);font-size:11px;letter-spacing:.02em;display:flex;gap:6px;align-items:center}
 #pxo-dock .pxo-pill i{width:7px;height:7px;border-radius:50%;background:#888;display:inline-block}
 #pxo-dock[data-state=listening] .pxo-pill i{background:#39d98a}#pxo-dock[data-state=thinking] .pxo-pill i{background:#ffb547}#pxo-dock[data-state=talking] .pxo-pill i{background:#8b6cff}
-#pxo-dock .pxo-min{position:absolute;right:10px;top:10px;all:unset;cursor:pointer;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.4);display:grid;place-items:center;font-size:14px}
+#pxo-dock .pxo-load{position:absolute;left:14px;right:14px;bottom:12px;padding:7px 10px 8px;border-radius:12px;background:rgba(10,8,30,.62);font-size:11.5px;color:#d9d6ff;pointer-events:none}
+#pxo-dock .pxo-load b{display:block;height:3px;margin-top:6px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}
+#pxo-dock .pxo-load b i{display:block;height:100%;width:0;background:#8b6cff;transition:width .3s}
+#pxo-dock .pxo-aerr{position:absolute;left:14px;right:14px;bottom:12px;padding:7px 10px;border-radius:12px;background:rgba(60,20,30,.72);font-size:11.5px;color:#ffd0d6;pointer-events:none}
+#pxo-dock.min .pxo-load,#pxo-dock.min .pxo-aerr{display:none}
+#pxo-dock .pxo-min{all:unset;position:absolute;right:10px;top:10px;cursor:pointer;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.4);display:grid;place-items:center;font-size:14px}
 #pxo-dock .pxo-start{position:absolute;inset:0;display:grid;place-items:center;background:rgba(10,8,30,.55);backdrop-filter:blur(2px)}
 #pxo-dock .pxo-start button{all:unset;cursor:pointer;padding:12px 20px;border-radius:99px;background:#7c5cff;color:#fff;font-weight:600;box-shadow:0 8px 24px rgba(124,92,255,.5)}
 #pxo-dock .pxo-tap{all:unset;cursor:pointer;position:absolute;left:50%;bottom:14px;transform:translateX(-50%);padding:7px 16px;border-radius:99px;background:#7c5cff;color:#fff;font-weight:600;font-size:13px;box-shadow:0 6px 20px rgba(124,92,255,.55)}
@@ -33,6 +38,8 @@ const CSS_TEXT = `
 #pxo-dock.min{width:76px;height:76px;border-radius:50%;cursor:pointer}
 #pxo-dock.min .pxo-body,#pxo-dock.min .pxo-pill,#pxo-dock.min .pxo-min,#pxo-dock.min .pxo-start{display:none}
 #pxo-dock.min .pxo-stage{height:76px}
+/* The avatar's host paints on top of later-positioned siblings once the engine defines the element (it covered the start button): pin the overlays above it. */
+#pxo-dock .pxo-ring,#pxo-dock .pxo-pill,#pxo-dock .pxo-min,#pxo-dock .pxo-start,#pxo-dock .pxo-tap,#pxo-dock .pxo-load,#pxo-dock .pxo-aerr{z-index:2}
 @media (max-width:520px){#pxo-dock{right:10px;bottom:10px;width:calc(100vw - 20px)}}
 `;
 
@@ -70,6 +77,8 @@ export function buildUi() {
   const mic = $<HTMLButtonElement>('.pxo-mic');
   const input = $<HTMLInputElement>('.pxo-typed');
   const startOverlay = $<HTMLDivElement>('.pxo-start');
+  let loadEl: HTMLDivElement | null = null;
+  let errEl: HTMLDivElement | null = null;
   const endBtn = $<HTMLButtonElement>('.pxo-end');
 
   $('.pxo-min').addEventListener('click', (e) => { e.stopPropagation(); dock.classList.add('min'); });
@@ -90,6 +99,25 @@ export function buildUi() {
       b.className = 'pxo-tap'; b.textContent = 'Tap to continue';
       b.addEventListener('click', (e) => { e.stopPropagation(); b.remove(); onTap(); });
       stage.append(b);
+    },
+    /** Avatar boot state: loading percent, ready (clears the overlay), or an error reason (the voice carries on without the avatar). */
+    avatar(a: { phase: string; pct?: number; reason?: string }) {
+      if (a.phase === 'loading') {
+        errEl?.remove(); errEl = null;
+        if (!loadEl) {
+          loadEl = document.createElement('div'); loadEl.className = 'pxo-load'; loadEl.setAttribute('role', 'status');
+          loadEl.innerHTML = '<span></span><b><i></i></b>'; stage.append(loadEl);
+        }
+        const pct = Math.max(0, Math.min(100, Math.round(a.pct ?? 0)));
+        loadEl.querySelector('span')!.textContent = `Loading avatar… ${pct}%`;
+        (loadEl.querySelector('i') as HTMLElement).style.width = `${pct}%`;
+      } else {
+        loadEl?.remove(); loadEl = null;
+        if (a.phase === 'error') {
+          if (!errEl) { errEl = document.createElement('div'); errEl.className = 'pxo-aerr'; errEl.setAttribute('role', 'status'); stage.append(errEl); }
+          errEl.textContent = `Avatar unavailable: ${a.reason || 'unknown error'}`;
+        } else { errEl?.remove(); errEl = null; }
+      }
     },
     hideTap() { stage.querySelector('.pxo-tap')?.remove(); },
     setState(s: string) { dock.dataset.state = s; pill.textContent = LABEL[s] ?? s; },
