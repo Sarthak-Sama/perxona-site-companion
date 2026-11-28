@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scan visualizer</title>
+<link rel="stylesheet" href="./scan-viz.css">
+<style>
+  :root {
+    --bg: #FBFBFD; --ink: #1D1D1F; --ink-2: #6E6E73; --hair: rgba(0,0,0,.12); --field: #FFFFFF; --btn: rgba(0,0,0,.05);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #000000; --ink: #F5F5F7; --ink-2: #A1A1A6; --hair: rgba(255,255,255,.16); --field: #1C1C1E; --btn: rgba(255,255,255,.08); color-scheme: dark; }
+  }
+  :root[data-theme="dark"] { --bg: #000000; --ink: #F5F5F7; --ink-2: #A1A1A6; --hair: rgba(255,255,255,.16); --field: #1C1C1E; --btn: rgba(255,255,255,.08); color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 400 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 1040px; margin: 0 auto; padding: 56px 24px 64px; }
+  h1 { font: 600 32px/1.1 -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif; letter-spacing: -.025em; margin: 0 0 8px; }
+  .lede { color: var(--ink-2); margin: 0 0 28px; max-width: 56ch; }
+  form { display: flex; gap: 10px; margin-bottom: 20px; }
+  input {
+    flex: 1; min-width: 0; height: 44px; padding: 0 16px; border-radius: 12px; border: .5px solid var(--hair);
+    background: var(--field); color: var(--ink); font: inherit; font-size: 16px;
+  }
+  input:focus-visible, button:focus-visible { outline: 3px solid color-mix(in srgb, #0A84FF 45%, transparent); outline-offset: 1px; }
+  button {
+    height: 44px; padding: 0 18px; border-radius: 12px; border: 0; font: 500 15px/1 inherit; font-family: inherit;
+    background: var(--btn); color: var(--ink); cursor: pointer;
+  }
+  button.primary { background: #0A84FF; color: #fff; }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .tools button { height: 34px; padding: 0 14px; font-size: 13px; border-radius: 10px; }
+  .tools button[aria-pressed="true"] { background: color-mix(in srgb, #0A84FF 16%, transparent); color: #0A84FF; }
+  @media (max-width: 520px) {
+    main { padding: 32px 16px 48px; }
+    h1 { font-size: 26px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Scan a site</h1>
+  <p class="lede">We open every page, click into its tabs, accordions and dialogs, and build a map the assistant can use to find its way around.</p>
+  <form id="f">
+    <input id="u" type="url" value="https://kumo.example/app" aria-label="Site address" required>
+    <button class="primary" type="submit">Scan</button>
+  </form>
+  <div id="viz"></div>
+  <div class="tools" role="group" aria-label="Demo controls">
+    <button id="replay" type="button">Replay</button>
+    <button id="err" type="button">Show an error</button>
+    <button id="rm" type="button" aria-pressed="false">Reduced motion</button>
+    <button id="theme" type="button">Theme: auto</button>
+  </div>
+</main>
+<script src="./scan-viz.js"></script>
+<script>
+  (function () {
+    var host = document.getElementById('viz');
+    var params = new URLSearchParams(location.search);
+    var reduced = params.has('reduced') ? params.get('reduced') !== '0' : null;
+    var viz, run = 0;
+    var manifestP = fetch('/demo/manifest.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+
+    function mount() {
+      viz = ScanViz.mount(host, reduced == null ? {} : { reducedMotion: reduced });
+      window.viz = viz;
+      document.getElementById('rm').setAttribute('aria-pressed', String(!!viz.reduced));
+    }
+    function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+    // Scripted stand-in for the real scan: the builder calls the same API as its requests progress.
+    async function scan(opts) {
+      var me = ++run, alive = function () { return me === run; };
+      viz.start(document.getElementById('u').value);
+      await wait(1300); if (!alive()) return;
+      viz.phase('parse');
+      await wait(1500); if (!alive()) return;
+      if (opts && opts.fail) { viz.error('We could not reach kumo.example. Check the address and try again.'); return; }
+      viz.phase('views');
+      var m;
+      try { m = await manifestP; } catch (e) { if (alive()) viz.error('The demo manifest did not load: ' + e.message); return; }
+      await wait(1500); if (!alive()) return;
+      viz.reveal(m);
+      await wait(3900); if (!alive()) return;
+      viz.phase('enrich');
+      await wait(3800); if (!alive()) return;
+      viz.phase('save');
+      await wait(2400); if (!alive()) return;
+      var c = m.controls || [], v = m.views || [];
+      viz.done({
+        views: v.length, controls: c.length,
+        hidden: v.filter(function (x) { return /^(tab|accordion|dialog|drawer|menu)$/.test(x.kind); }).length,
+        danger: c.filter(function (x) { return x.danger; }).length
+      });
+    }
+    window.scanDemo = scan;
+
+    mount();
+    document.getElementById('f').addEventListener('submit', function (e) { e.preventDefault(); scan(); });
+    document.getElementById('replay').addEventListener('click', function () { scan(); });
+    document.getElementById('err').addEventListener('click', function () { scan({ fail: true }); });
+    document.getElementById('rm').addEventListener('click', function () {
+      reduced = !viz.reduced; run++; mount(); scan();
+    });
+    var themes = ['auto', 'light', 'dark'], ti = 0;
+    document.getElementById('theme').addEventListener('click', function () {
+      ti = (ti + 1) % 3;
+      if (themes[ti] === 'auto') document.documentElement.removeAttribute('data-theme');
+      else document.documentElement.setAttribute('data-theme', themes[ti]);
+      this.textContent = 'Theme: ' + themes[ti];
+    });
+    if (params.get('auto') !== '0') scan();
+  })();
+</script>
+</body>
+</html>
