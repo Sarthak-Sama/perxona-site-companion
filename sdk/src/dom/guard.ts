@@ -18,6 +18,8 @@ const safeMatches = (el: Element, sel: string) => { try { return el.matches(sel)
 
 export function isDanger(el: Element): boolean {
   if (el.hasAttribute('data-danger')) return true;
+  // Opening/closing a dialog is not destructive by itself (the submit button inside is the guarded step).
+  if (el.hasAttribute('data-target') || el.hasAttribute('data-close')) return false;
   if (controlFor(el)?.danger) return true;
   const text = (el.getAttribute('aria-label') || (el as HTMLElement).innerText || el.textContent || '').slice(0, 80);
   return DANGER_RE.test(text);
