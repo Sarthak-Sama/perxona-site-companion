@@ -77,7 +77,8 @@ async function start() {
   if (started) return; started = true;
   $('start').setAttribute('disabled', '');
   status('starting...');
-  await Promise.all([lipsync.unlock(), presenter.unlock().catch(() => {})]);
+  presenter.unlock(); // synchronous in the gesture; retried after Ready
+  await lipsync.unlock();
   presenter.init(cfg).then((ok) => { status(ok ? 'avatar ready' : 'avatar unavailable: audio and meter still work'); if (ok) presenter.retryUnlock(); });
   document.querySelectorAll<HTMLButtonElement>('[data-mode], #stop').forEach((b) => b.removeAttribute('disabled'));
 }
