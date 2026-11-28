@@ -84,3 +84,37 @@ type RecipeStep = { action: 'click'|'toggle'|'fill'|'select'|'goto'|'wait'; targ
 - Destructive buttons: `data-danger`.
 - Navigation: `<a href="#/...">`. Hash-route SPA; pages are `<section data-route="#/..." hidden>`.
 - All content present in initial HTML (crawler sees everything). No frameworks. Normal DOM events.
+
+## 7. Site graph (Manifest v2) — supersedes §2 for new code; v1 manifests must still load
+
+```ts
+type ViewKind = 'page' | 'tab' | 'accordion' | 'dialog' | 'drawer' | 'menu' | 'section';
+type View = {
+  id: string;            // stable slug, e.g. "settings-privacy/safety/blocked-accounts"
+  kind: ViewKind;
+  route: string;         // page route that contains it ("#/settings/privacy" or "/pricing")
+  title: string;         // human title (tab/accordion/dialog label or page h1)
+  parent?: string;       // parent view id (pages have none)
+  path: string[];        // opener control ids to click, in order, starting from the route (empty for pages)
+  summary?: string;      // ≤140 chars: headings + key text, e.g. "List of blocked users with Unblock buttons"
+};
+type ManifestV2 = {
+  version: 2;
+  site: string;
+  generatedBy: 'static' | 'explorer';
+  routes: { route: string; title: string }[];
+  views: View[];
+  controls: (ManifestControl & { view: string })[];   // view = id of the innermost view containing it
+};
+```
+- The **explorer** (`sdk/src/explore/*`, bundled into operator.js, triggered by `?pxo-explore` or `PerxonaOperator.explore()`) discovers views at runtime:
+  - Visits every same-origin route: hash links, plus pushState links when the URL changes without a reload.
+  - On each route, BFS-clicks *openers*: `role=tab`, `[aria-expanded]`, `[aria-controls]`, `[data-target]`, `[aria-haspopup]`, `<summary>`.
+  - Records the new visible region as a View and its controls, then restores the page (Escape, close button, re-click, or re-navigate).
+  - NEVER clicks danger elements, submit buttons, external links or file inputs.
+  - Max depth 4, max 400 views, about 60 s budget.
+  - Returns ManifestV2 and can POST it to `/api/manifest`.
+- The **static crawler** (`lib/crawl.js`) emits ManifestV2 too. It derives views from `[data-route]` sections, tabpanels, `aria-controls` panels and dialogs.
+- The **agent** gets the view tree (titles only, indented, ≤3 KB) in its prompt, plus the new tool `site_map`.
+  - `site_map {view?: string}` → `{view, children:[{id,kind,title,summary}], controls:[{id,label,role,danger}]}`. With no view it returns the top level.
+  - `find` searches views and controls. `act` uses `path` to reach a control when ARIA reveal fails.
