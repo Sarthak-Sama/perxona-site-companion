@@ -22,8 +22,9 @@ const CSS_TEXT = `
 #pxo-dock[data-state=listening] .pxo-glow{filter:drop-shadow(0 0 1.5px rgba(57,217,138,.95)) drop-shadow(0 0 13px rgba(57,217,138,.5))}
 #pxo-dock[data-state=talking] .pxo-glow{filter:drop-shadow(0 0 1.5px rgba(150,124,255,.95)) drop-shadow(0 0 14px rgba(139,108,255,.55))}
 #pxo-dock[data-state=thinking] .pxo-glow{animation:pxo-think 1.3s ease-in-out infinite}
+@keyframes pxo-breathe-bob{0%,100%{scale:1 1;translate:0 0}50%{scale:1.004 1.011;translate:0 -1.5px}}
 @keyframes pxo-think{0%,100%{filter:drop-shadow(0 0 1px rgba(255,181,71,.8)) drop-shadow(0 0 7px rgba(255,181,71,.3))}50%{filter:drop-shadow(0 0 1.5px rgba(255,181,71,1)) drop-shadow(0 0 15px rgba(255,181,71,.55))}}
-#pxo-dock .pxo-stage{position:absolute;inset:0;pointer-events:none;clip-path:polygon(17% 0,83% 0,91% 26%,91% 100%,9% 100%,9% 26%);
+#pxo-dock .pxo-stage{position:absolute;inset:0;pointer-events:none;transform-origin:50% 100%;animation:pxo-breathe-bob 4.2s ease-in-out infinite;clip-path:polygon(17% 0,83% 0,91% 26%,91% 100%,9% 100%,9% 26%);
   -webkit-mask-image:linear-gradient(#000 74%,rgba(0,0,0,.55) 88%,transparent 100%);mask-image:linear-gradient(#000 74%,rgba(0,0,0,.55) 88%,transparent 100%)}
 #pxo-dock sv-presenter,#pxo-dock sv-presenter *{pointer-events:none!important}
 #pxo-dock sv-presenter{display:block;width:100%;height:100%;position:relative;z-index:0;background:transparent}
@@ -119,7 +120,7 @@ const CSS_TEXT = `
 
 #pxo-dock.mobile .pxo-status span{display:none}
 #pxo-dock.mobile .pxo-status{min-width:0}
-@media (prefers-reduced-motion:reduce){#pxo-dock .pxo-start button,#pxo-dock .pxo-start button::before,#pxo-dock .pxo-mic::after,#pxo-dock .pxo-glow{animation:none!important}#pxo-dock *{transition-duration:.01s!important}}
+@media (prefers-reduced-motion:reduce){#pxo-dock .pxo-start button,#pxo-dock .pxo-start button::before,#pxo-dock .pxo-mic::after,#pxo-dock .pxo-glow,#pxo-dock .pxo-stage{animation:none!important}#pxo-dock *{transition-duration:.01s!important}}
 `;
 
 const ICON = {

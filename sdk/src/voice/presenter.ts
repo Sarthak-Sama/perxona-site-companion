@@ -10,7 +10,7 @@ import * as tel from '../telemetry';
 type Result = { success: boolean; code: string; message?: string };
 type PresenterEl = HTMLElement & {
   resumeAudioPlayback(): Promise<void>;
-  initializeWithConnectKey(key: string, t: { avatarId?: string; sceneId?: string; voiceId?: string }): Promise<void>;
+  initializeWithConnectKey(key: string, t: { avatarId?: string; sceneId?: string; voiceId?: string; personalityTrait?: string }): Promise<void>;
   present(text: string): Promise<Result>;
   presentWithAudio(audio: ArrayBuffer, text: string): Promise<Result>;
   interruptPresentation(): void;
@@ -244,7 +244,7 @@ export function init(cfg: Config): Promise<boolean> {
     tel.log('presenter', { status: 'init_called' });
     await Promise.all([
       att.stageReady,
-      Promise.resolve().then(() => e.initializeWithConnectKey(cfg.perxonaPubKey, { avatarId: cfg.avatarId || undefined, sceneId: cfg.sceneId || undefined, voiceId: cfg.perxonaVoiceId || undefined })),
+      Promise.resolve().then(() => e.initializeWithConnectKey(cfg.perxonaPubKey, { avatarId: cfg.avatarId || undefined, sceneId: cfg.sceneId || undefined, voiceId: cfg.perxonaVoiceId || undefined, personalityTrait: cfg.personality || undefined })),
     ]);
     return true;
   })();

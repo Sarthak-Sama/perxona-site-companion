@@ -81,11 +81,21 @@ try {
   });
 
   // Start the session: the pill + bubble appear.
+  // Log every playMotion call and expression write the persona / lip sync make on the presenter element.
+  await page.evaluate(() => {
+    const el = document.querySelector('sv-presenter'); window.__calls = [];
+    const t0 = performance.now();
+    const pm = el.playMotion.bind(el); el.playMotion = (id) => { window.__calls.push({ t: Math.round(performance.now() - t0), fn: 'playMotion', id }); return pm(id); };
+    const se = el.setExpressionWeight.bind(el); el.setExpressionWeight = (n, w) => { window.__calls.push({ t: Math.round(performance.now() - t0), fn: 'expr', n, w }); return se(n, w); };
+    const sl = el.setListening.bind(el); el.setListening = (v) => { window.__calls.push({ t: Math.round(performance.now() - t0), fn: 'setListening', v }); return sl(v); };
+    const st = el.setThinking.bind(el); el.setThinking = (v) => { window.__calls.push({ t: Math.round(performance.now() - t0), fn: 'setThinking', v }); return st(v); };
+  });
   await page.context().grantPermissions([], { origin: new URL(BASE).origin });
   await page.click('#pxo-dock .pxo-start button');
   await page.waitForSelector('#pxo-dock:not(.pre) .pxo-pill', { timeout: 5000 });
   await page.waitForTimeout(1500);
   await shot('started');
+
 
   await step('act on a target glides the avatar next to it without covering it, then it returns home', async () => {
     const home = await dock();
@@ -158,6 +168,73 @@ try {
     await shot('speaking');
     await page.evaluate(() => { document.querySelector('#pxo-dock').dataset.state = 'idle'; });
   });
+
+  await step('persona: scripted session (start -> act -> success -> confirm) plays suitable motions and expressions', async () => {
+    const MOUTH = ['aa', 'ih', 'ou', 'ee', 'oh'];
+    const ev = () => page.evaluate(() => window.PerxonaOperator.persona.events.filter((e) => e.kind === 'playMotion' || e.kind === 'skip').map((e) => ({ ...e })));
+    const played = async (kind) => (await ev()).filter((e) => e.kind === 'playMotion' && e.motion_for === kind);
+    const catalog = await page.evaluate(() => window.PerxonaOperator.persona.catalog());
+    const intentOf = (id) => catalog.find((c) => c.id === id)?.intents ?? [];
+    // 1. start: greeting motion
+    await page.waitForFunction(() => window.PerxonaOperator.persona.events.some((e) => e.kind === 'playMotion' && e.motion_for === 'greet'), null, { timeout: 15000 }).catch(() => {});
+    const g = await played('greet');
+    assert(g.length >= 1 && intentOf(g[0].id).some((i) => /^greeting|^welcome/.test(i)), `no greeting motion on start: ${JSON.stringify(await ev())}`);
+    await page.waitForTimeout(5000);
+    // 2. tools via the agent hook path: highlight -> arrive -> point
+    const run = (name, p) => page.evaluate(async ([n, q]) => JSON.parse(await window.PerxonaOperator.runTool[n](q)), [name, p]);
+    await page.evaluate(() => { location.hash = '#/settings/appearance'; });
+    await page.waitForTimeout(400);
+    await run('act', { target: 'nav-profile', action: 'highlight' });
+    await page.waitForFunction(() => window.PerxonaOperator.persona.events.some((e) => e.kind === 'point'), null, { timeout: 8000 });
+    await page.waitForTimeout(500);
+    const pt = await played('point');
+    await shot('persona-point');
+    // 3. success: toggle ok, then the agent's final turn
+    await page.waitForTimeout(4500);
+    const r = await run('act', { target: 'appearance-compact-sidebar', action: 'toggle' });
+    assert(r.ok, JSON.stringify(r));
+    await page.waitForTimeout(300);
+    await shot('persona-happy');
+    await page.evaluate(() => window.PerxonaOperator.persona.done());
+    await page.waitForTimeout(600);
+    const ok = (await played('approve')).concat(await played('celebrate'));
+    assert(ok.length >= 1 && intentOf(ok[ok.length - 1].id).some((i) => /^approval|^agreement|^positive|^celebration|^cheering/.test(i)), `no approval/celebration: ${JSON.stringify(await ev())}`);
+    await page.waitForTimeout(5000);
+    // 4. confirmation request: asking gesture
+    await page.evaluate(() => { location.hash = '#/settings/privacy'; });
+    await page.waitForTimeout(500);
+    const c = await run('act', { target: 'privacy-delete-account', action: 'click' });
+    assert(c.status === 'NEEDS_CONFIRMATION', JSON.stringify(c));
+    await page.waitForTimeout(700);
+    const ask = await played('ask');
+    assert(ask.length >= 1 && intentOf(ask[0].id).some((i) => /^offering|^uncertainty|^welcome/.test(i)), `no asking gesture: ${JSON.stringify(await ev())}`);
+    await shot('persona-ask');
+    // 5. failure: apologetic shrug
+    await page.waitForTimeout(5000);
+    await run('act', { target: 'no-such-control-xyz', action: 'click' });
+    await page.waitForTimeout(600);
+    const oops = await played('oops');
+    assert(oops.length >= 1 && intentOf(oops[0].id).some((i) => /^apology|^uncertainty/.test(i)), `no apology motion: ${JSON.stringify(await ev())}`);
+    // report
+    const calls = await page.evaluate(() => window.__calls);
+    const moves = calls.filter((x) => x.fn === 'playMotion').map((x) => `${x.t}ms ${catalog.find ? '' : ''}${x.id}`);
+    const named = calls.filter((x) => x.fn === 'playMotion').map((x) => `${x.t}ms ${catalog.find((c) => c.id === x.id)?.name} [${intentOf(x.id).join(',')}]`);
+    const exprs = calls.filter((x) => x.fn === 'expr' && !MOUTH.includes(x.n));
+    const names = [...new Set(exprs.map((x) => x.n))];
+    console.log('  playMotion calls:\n    ' + named.join('\n    '));
+    console.log('  expression writes (non-mouth): ' + exprs.length + ' over ' + names.join(', ') + '; peaks ' + names.map((n) => `${n}=${Math.max(...exprs.filter((x) => x.n === n).map((x) => x.w))}`).join(' '));
+    console.log('  posture calls: ' + calls.filter((x) => x.fn === 'setListening' || x.fn === 'setThinking').map((x) => `${x.t}ms ${x.fn}(${x.v})`).join(' '));
+    assert(!calls.some((x) => x.fn === 'expr' && /^blink/.test(x.n)), 'persona wrote blink');
+    assert(names.every((n) => /^(happy|relaxed|surprised|sad|lookLeft|lookRight|aa|ih|ou|ee|oh)$/.test(n)), `unexpected expressions ${names}`);
+    // every expression written returns to 0 (face handed back to the animation)
+    await page.waitForTimeout(5000);
+    const finalW = await page.evaluate(() => { const el = document.querySelector('sv-presenter'); return ['happy', 'surprised', 'sad', 'lookLeft', 'lookRight'].map((n) => [n, el.getExpressionWeight(n)]); });
+    assert(finalW.every(([, w]) => !w), `expressions not decayed: ${JSON.stringify(finalW)}`);
+    // never stacked: consecutive playMotion calls are at least the persona's gap apart (LLM cues aside, none here)
+    const ts = calls.filter((x) => x.fn === 'playMotion').map((x) => x.t);
+    assert(ts.every((t, i) => i === 0 || t - ts[i - 1] >= 1300), `motions stacked: ${ts}`);
+  });
+
 
   await step('minimize -> round head bubble; click restores', async () => {
     await page.click('#pxo-dock .pxo-min');

@@ -36,7 +36,7 @@ function saveHome(h: { r: number; b: number } | null) {
   try { if (h) localStorage.setItem(HOME_KEY, JSON.stringify(h)); else localStorage.removeItem(HOME_KEY); } catch {}
 }
 
-type Els = { dock: HTMLElement; actor: HTMLElement; hit: HTMLElement; bubble: HTMLElement; onSide?: (s: Side) => void };
+type Els = { dock: HTMLElement; actor: HTMLElement; hit: HTMLElement; bubble: HTMLElement; onSide?: (s: Side) => void; onArrive?: (rect: R) => void };
 
 export function createStage(els: Els) {
   const { dock, actor, hit, bubble } = els;
@@ -77,6 +77,8 @@ export function createStage(els: Els) {
   let dragging = false;
   let away = false; // not at home
   let hop = 0;
+  let yawBias = 0, biasTimer = 0; // transient look-around sway (persona idle life)
+  let arrivePending = false; let arriveRect: R | null = null;
 
   function apply() {
     dock.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0)`;
@@ -96,12 +98,13 @@ export function createStage(els: Els) {
     hop = dragging ? -4 : -Math.abs(Math.sin(phase)) * amp;
     // Lean the camera into the direction of travel; once settled, face the thing it points at.
     const travel = clamp(vx / 55, -1, 1) * YAW_MAX;
-    yawGoal = speed > 70 ? -travel : -faceSign * 20; // negative yaw turns the avatar toward screen-right
+    yawGoal = (speed > 70 ? -travel : -faceSign * 20) + yawBias; // negative yaw turns the avatar toward screen-right
     yaw += (yawGoal - yaw) * Math.min(1, dt * 7);
     const settled = Math.abs(x - tx) < 0.3 && Math.abs(y - ty) < 0.3 && speed < 3;
     if (settled) { x = tx; y = ty; vx = vy = 0; hop = 0; }
     apply();
     if (Math.abs(yaw - yawApplied) > 0.6 && now - lastCam > 33) { lastCam = now; setYaw(yaw); }
+    if (settled && arrivePending && !dragging) { arrivePending = false; if (arriveRect) els.onArrive?.(arriveRect); }
     if (settled && Math.abs(yaw - yawGoal) < 0.6 && !dragging) { raf = 0; setYaw(yawGoal); dock.classList.remove('moving'); return; }
     raf = requestAnimationFrame(tick);
   }
@@ -135,7 +138,7 @@ export function createStage(els: Els) {
     if (!camOk()) return;
     const e = el();
     try {
-      if (minimized) { e.setCameraOrbit?.({ target: { bone: 'head' }, distance: 0.62, yaw: 0, pitch: 2 }); return; }
+      if (minimized) { e.setCameraOrbit?.({ target: { bone: 'head' }, distance: 1.05, yaw: 0, pitch: 0 }); return; }
       if (typeof e.setCameraOrbit === 'function') { e.setCameraOrbit({ ...ORBIT, yaw }); yawApplied = yaw; }
       else e.updateCameraAngle?.('halfbody');
     } catch {}
@@ -211,6 +214,7 @@ export function createStage(els: Els) {
     away = true;
     const cx = (T.l + T.r) / 2;
     faceSign = cx > spot.x + dw / 2 ? 1 : -1;
+    arrivePending = true; arriveRect = T;
     moveTo(spot.x, spot.y);
     chooseSide(info.keep, T);
     dock.classList.add('away');
@@ -341,6 +345,14 @@ export function createStage(els: Els) {
     /** Manual focus (tests / API): glide next to an element as if the agent highlighted it. */
     focusOn(elm: Element) { onFocus(new CustomEvent('pxo:focus', { detail: { el: elm } })); },
     get pos() { return { x, y, dw, dh, tx, ty, away, side, yaw }; },
+    /** Persona hooks: a hop of joy, a small nod, a short look-around sway (degrees, screen-right is negative yaw). */
+    cheer(power = 0.6) { if (minimized || dragging || reduce.matches) return; vy -= 190 + 170 * power; kick(); },
+    nod() { if (minimized || dragging || reduce.matches) return; vy += 120; kick(); },
+    sway(deg: number) {
+      if (minimized || reduce.matches) return;
+      yawBias = deg; clearTimeout(biasTimer); biasTimer = window.setTimeout(() => { yawBias = 0; kick(); }, 1500); kick();
+    },
+    set onArrive(fn: ((rect: R) => void) | undefined) { els.onArrive = fn; },
     refreshCamera: frame,
   };
 }

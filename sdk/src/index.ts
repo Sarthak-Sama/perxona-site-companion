@@ -18,13 +18,14 @@ import { explore } from './explore/explore';
 import * as tel from './telemetry';
 import { loadManifest, watchRoutes, manifestInfo } from './manifest';
 import * as session from './session';
+import { createPersona } from './avatar/persona';
 import { checkEcho, stripMotion } from './voice/echo';
 
 const script = (document.currentScript as HTMLScriptElement | null) ?? document.querySelector<HTMLScriptElement>('script[src*="operator.js"]');
 const ds: Record<string, string | undefined> = { ...(script?.dataset ?? {}) };
 // URL overrides (used by the builder's "Open in demo"): ?pxo-manifest=…&pxo-voice=…&pxo-avatar=…&pxo-scene=…
 for (const [k, v] of new URLSearchParams(location.search)) {
-  const m = k.match(/^pxo-(manifest|voice|avatar|scene|voice-mode)$/);
+  const m = k.match(/^pxo-(manifest|voice|avatar|scene|voice-mode|personality)$/);
   if (m && v) ds[m[1].replace(/-(\w)/g, (_, c) => c.toUpperCase())] = v;
 }
 if (new URLSearchParams(location.search).has('pxo-manifest')) delete ds.manifestInline;
@@ -57,8 +58,15 @@ async function boot() {
   const voiceMode = (ds.voiceMode as Config['voiceMode']) || cfg.voiceMode || 'eleven';
   const voiceId = ds.voice || cfg.defaultVoiceId;
 
+  // Personality trait: Casual | Energetic | Professional (data-personality / ?pxo-personality); picks Perxona's default motions for the avatar.
+  const pt = String(ds.personality || cfg.personality || 'Energetic').toLowerCase();
+  cfg.personality = pt.charAt(0).toUpperCase() + pt.slice(1);
+  if (!['Casual', 'Energetic', 'Professional'].includes(cfg.personality)) cfg.personality = 'Energetic';
+
   const ui = buildUi();
   ui.setState('offline');
+  const persona = createPersona({ motions: cfg.motions ?? [], personality: cfg.personality, stage: ui.motion });
+  ui.motion.onArrive = (rect) => persona.point(rect);
   presenter.mount(ui.stage);
   presenter.onAvatar((a) => ui.avatar(a));
   let avatarTap = false; // our "tap to enable avatar voice" pill is up
@@ -86,39 +94,43 @@ async function boot() {
   const cleanCues = (t: string) => t.replace(/\[MOTION\s+([^\]:\s]+)[^\]]*\]/g, (m, id) => (motionIds.has(id) ? m : '')).replace(/\s{2,}/g, ' ').trim();
 
   // --- agent ---------------------------------------------------------------
+  const ct = clientTools();
   let busy = false;
   let fillerTimer = 0;
   let spokenThisTurn = false; // a sentence has been handed to TTS since the user's last message
   const setBusy = (b: boolean) => {
     busy = b;
     presenter.setThinking(b);
+    persona.think(b);
     if (!presenter.talking) ui.setState(b ? 'thinking' : stt.isOn() ? 'listening' : 'idle');
   };
   agent.configure({
     api: API,
     prompt: buildPrompt(state.manifest, cfg.motions ?? []),
     firstMessage: FIRST_MESSAGE,
-    clientTools: clientTools(),
+    clientTools: ct,
     pageNote: currentRoute,
     // Full text of each LLM turn: caption + event (speech already went out sentence by sentence via onAgentDelta).
     onAgentText: (raw) => {
+      persona.noteCue(raw);
       window.dispatchEvent(new CustomEvent('pxo:agent', { detail: stripMotion(raw) }));
       ui.caption(stripMotion(raw)); // never show [MOTION …] cues (also a half-streamed one) in captions
     },
     onAgentDelta: (sentence, full) => {
+      persona.noteCue(sentence);
       window.dispatchEvent(new CustomEvent('pxo:delta', { detail: stripMotion(sentence) }));
       spokenThisTurn = true;
       clearTimeout(fillerTimer);
       ui.caption(stripMotion(full));
       tts.say(cleanCues(sentence));
     },
-    onDone: () => { clearTimeout(fillerTimer); setBusy(false); session.persist(); },
+    onDone: () => { clearTimeout(fillerTimer); setBusy(false); persona.done(); session.persist(); },
     onStatus: (s) => { if (s === 'connecting') ui.setState('connecting'); if (s === 'connected') ui.setState(stt.isOn() ? 'listening' : 'idle'); },
-    onError: (e) => { clearTimeout(fillerTimer); setBusy(false); ui.activity(`⚠️ ${e}`); tel.error('agent', e); },
+    onError: (e) => { clearTimeout(fillerTimer); setBusy(false); ui.activity(`⚠️ ${e}`); tel.error('agent', e); persona.oops(); },
   });
   session.bind(agent.sessionSource(() => stt.isOn()));
   hooks.onToolStart = (name, p) => { setBusy(true); ui.activity(TOOL_LABEL[name]?.(p ?? {}) ?? name); };
-  hooks.onToolEnd = (n, res, params, ms) => { tel.log('tool', { name: n, args: tel.cap(params, 500), result: tel.clip(res, 500), ms }); window.dispatchEvent(new CustomEvent('pxo:tool', { detail: { name: n, params, ms, res } })); if (res.includes('NEEDS_CONFIRMATION')) ui.activity('✋ Waiting for your OK'); };
+  hooks.onToolEnd = (n, res, params, ms) => { persona.toolResult(n, res, params); tel.log('tool', { name: n, args: tel.cap(params, 500), result: tel.clip(res, 500), ms }); window.dispatchEvent(new CustomEvent('pxo:tool', { detail: { name: n, params, ms, res } })); if (res.includes('NEEDS_CONFIRMATION')) ui.activity('✋ Waiting for your OK'); };
   hooks.onChipConfirm = () => { tel.log('confirm', { state: 'yes_chip' }); userSaid('Yes, confirmed. Go ahead.', true); };
 
   // --- user input ----------------------------------------------------------
@@ -133,7 +145,8 @@ async function boot() {
       else if (hasPending() && NO_RE.test(t)) { noteUserNo(); dismissChip(); tel.log('confirm', { state: 'no' }); }
     }
     tel.userSend(t);
-    if (busy || presenter.talking) { tel.bargeIn(); agent.abort(); tts.interrupt(); } // barge-in: cancel the in-flight LLM turn and queued speech
+    persona.ack();
+    if (busy || presenter.talking) { tel.bargeIn(); persona.bargeIn(); agent.abort(); tts.interrupt(); } // barge-in: cancel the in-flight LLM turn and queued speech
     ui.caption('…', t);
     ui.activity('');
     setBusy(true);
@@ -161,8 +174,8 @@ async function boot() {
         tel.sttFinal(t);
         userSaid(t);
       },
-      onInterim: (t) => { tel.sttInterim(t); ui.setLevel(0.55 + Math.random() * 0.45); if (!presenter.talking) ui.caption('…', t); agent.activity(); },
-      onState: (on) => { ui.setMic(on || stt.isOn()); if (!busy && !presenter.talking) ui.setState(on ? 'listening' : 'idle'); presenter.setListening(on); },
+      onInterim: (t) => { tel.sttInterim(t); persona.hearingNow(); ui.setLevel(0.55 + Math.random() * 0.45); if (!presenter.talking) ui.caption('…', t); agent.activity(); },
+      onState: (on) => { ui.setMic(on || stt.isOn()); if (!busy && !presenter.talking) ui.setState(on ? 'listening' : 'idle'); persona.mic(on || stt.isOn()); },
       onError: (e) => {
         if (e === 'not-allowed' || e === 'service-not-allowed') { if (needTap) ui.showTap(tapContinue); giveUpOnVoice('Microphone is blocked — type here, or allow the mic and reload'); return; }
         if (e === lastSttError) return; // same error again (the recognizer restarts itself): don't repeat
@@ -185,6 +198,7 @@ async function boot() {
     ui.startOverlay.remove();
     ui.setState('connecting');
     presenter.unlock(); // synchronous resumeAudioPlayback() inside the click; init() below unlocks again after Ready
+    persona.greet();
     presenter.init(cfg).then(async (ok) => {
       state.log('[presenter] init', ok);
       // Ready arrives long after the click (Safari wants a fresh gesture for audio): if still locked, ask for one tap.
@@ -199,7 +213,7 @@ async function boot() {
   // --- End: clear the saved session, stop mic/agent/speech, back to the start overlay ------------------------------
   ui.endBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    session.clear(); stt.stop(); agent.reset(); tts.interrupt(); presenter.interrupt();
+    persona.reset(); session.clear(); stt.stop(); agent.reset(); tts.interrupt(); presenter.interrupt();
     clearTimeout(fillerTimer); needTap = false; ui.hideTap(); ui.setMic(false); setBusy(false);
     ui.caption('Session ended. Tap below to start again.'); ui.activity(''); ui.setState('offline'); ui.showStart(); started = false;
   });
@@ -236,7 +250,7 @@ async function boot() {
     }, 400);
   }
 
-  (window as any).PerxonaOperator = { explore, tools, say: tts.say, interrupt: tts.interrupt, send: userSaid, state, dom: { ...dom, resolve, search, reveal }, presenter, lipsync, start, ...(DEBUG ? { noteUserYes } : {}) /* e2e debug only */, manifestInfo };
+  (window as any).PerxonaOperator = { explore, tools, say: tts.say, interrupt: tts.interrupt, send: userSaid, state, dom: { ...dom, resolve, search, reveal }, presenter, lipsync, persona, ...(DEBUG ? { runTool: ct } : {}), start, ...(DEBUG ? { noteUserYes } : {}) /* e2e debug only */, manifestInfo };
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
