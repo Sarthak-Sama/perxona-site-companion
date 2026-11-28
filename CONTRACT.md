@@ -74,6 +74,7 @@ type RecipeStep = { action: 'click'|'toggle'|'fill'|'select'|'goto'|'wait'; targ
 | `POST /api/agent` | `{system: string (≤40 KB), messages: [{role:'user'\|'assistant'\|'tool',…}] (≤60)}` | `text/event-stream`: OpenAI `chat.completion.chunk` SSE proxied from the LLM (`delta.content`, `delta.tool_calls`), ends `data: [DONE]`. Replaces `GET /api/agent-session`. |
 | `GET /api/voices` | – | `{voices:[{voice_id,name,preview_url}]}` |
 | `GET /api/crawl?url=` | – | `{manifest, pages:n, bytes:n}` |
+| `POST /api/enrich` | `ManifestV2` (≤512 KB; `?force=1` redoes already-enriched items) | enriched `ManifestV2` (§7 enrichment fields + `enrichedAt`); stats in `X-Enrich-Stats` header. `maxDuration` 60; one LLM call per ~12 views, 4 in parallel (demo: ~6 s). 400 if no `views`, 413 if too large, 502 if the LLM fails. |
 | `POST /api/manifest` | `Manifest` / `ManifestV2` | `{id, url}`, plus `{site, key, siteUrl, pointer}` when `site` is an http(s) URL |
 | `GET /api/manifest?id=` (`/m/:id.json`) | – | `Manifest` |
 | `GET /api/manifest?site=<origin>` (`/s/:key.json`) | – | the site's latest `Manifest`; `404` if none; `Cache-Control: public, max-age=60`; headers `X-Pxo-Updated`, `X-Pxo-Views`, `X-Pxo-Controls`, `X-Pxo-Generated-By`, `X-Pxo-Manifest-Id` |
@@ -114,6 +115,10 @@ type View = {
   parent?: string;       // parent view id (pages have none)
   path: string[];        // opener control ids to click, in order, starting from the route (empty for pages)
   summary?: string;      // ≤140 chars: headings + key text, e.g. "List of blocked users with Unblock buttons"
+  // Enrichment (added by POST /api/enrich / lib/enrich.js, all optional):
+  desc?: string;         // ≤100 chars: what a user can do here ("Hide comments containing words you never want to see")
+  keywords?: string[];   // 6–12 lowercase synonyms / user phrasings ("people i've muted", "hide words")
+  tasks?: string[];      // 2–4 example user requests ("Mute the word spoiler")
 };
 type ManifestV2 = {
   version: 2;
@@ -122,7 +127,9 @@ type ManifestV2 = {
   routes: { route: string; title: string }[];
   views: View[];
   controls: (ManifestControl & { view: string })[];   // view = id of the innermost view containing it
+  enrichedAt?: string;   // ISO time of the last enrichment run
 };
+// ManifestControl gains `keywords?: string[]` (≤6 user phrasings), only for important controls: switches, selects, checkboxes, danger and primary buttons.
 ```
 - The **explorer** (`sdk/src/explore/*`, bundled into operator.js, triggered by `?pxo-explore` or `PerxonaOperator.explore()`) discovers views at runtime:
   - Visits every same-origin route: hash links, plus pushState links when the URL changes without a reload.
@@ -132,7 +139,9 @@ type ManifestV2 = {
   - Max depth 4, max 400 views, about 60 s budget.
   - Returns ManifestV2 and can POST it to `/api/manifest`.
 - The **static crawler** (`lib/crawl.js`) emits ManifestV2 too. It derives views from `[data-route]` sections, tabpanels, `aria-controls` panels and dialogs.
-- The **agent** gets the view tree (titles only, indented, ≤3 KB) in its prompt, plus the new tool `site_map`.
+- **Enrichment** (`lib/enrich.js` `enrichManifest(m, {force})`, `scripts/build-demo-manifest.mjs --enrich`, builder "Enrich with AI"): one JSON-mode LLM call per batch of views fills the fields above. Idempotent: items that already have them are skipped unless `force`. Controls of unenriched manifests simply score on labels only.
+- **Intent search** (`dom/resolve.ts`): `find` also scores view `keywords`/`desc`/`tasks` and control `keywords` (lexical, stemmed; a label match always outranks a keyword match). `find.views[]` and `site_map` children carry `desc`; each control match carries its `view` id.
+- The **agent** gets the view tree (indented, ≤4 KB) in its prompt, plus the new tool `site_map`. Titles first; the short `desc` is appended after each title (` — desc`) as long as the outline stays ≤4 KB, dropping desc from the deepest levels first. Ordering is manifest order, so the prompt stays deterministic.
   - `site_map {view?: string}` → `{view, children:[{id,kind,title,summary}], controls:[{id,label,role,danger}]}`. With no view it returns the top level.
   - `find` searches views and controls. `act` uses `path` to reach a control when ARIA reveal fails.
 

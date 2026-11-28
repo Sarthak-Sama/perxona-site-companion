@@ -83,7 +83,7 @@ function renderTree() {
     const own = ctls.get(v.id) || [];
     const sub = kids.get(v.id) || [];
     return `<details class="view k-${esc(v.kind)}" ${depth === 0 && dangerIn(v) ? 'open' : ''}>
-      <summary><span class="kind" title="${esc(v.kind)}">${KIND_ICON[v.kind] || '•'} ${esc(v.kind)}</span> ${esc(v.title)} <small>${total(v)} controls${v.path?.length ? ` · via ${esc(v.path.join(' › '))}` : ''}</small>${v.summary ? `<small class="sum">${esc(v.summary)}</small>` : ''}</summary>
+      <summary><span class="kind" title="${esc(v.kind)}">${KIND_ICON[v.kind] || '•'} ${esc(v.kind)}</span> ${esc(v.title)} <small>${total(v)} controls${v.path?.length ? ` · via ${esc(v.path.join(' › '))}` : ''}</small>${v.summary ? `<small class="sum">${esc(v.summary)}</small>` : ''}${v.tasks?.length ? `<small class="sum tasks" title="${esc(v.desc || '')}">Try: ${v.tasks.slice(0, 3).map((t) => `“${esc(t)}”`).join(' · ')}</small>` : ''}</summary>
       <div class="vbody">${own.map(ctlRow).join('')}${sub.map((ch) => node(ch, depth + 1)).join('')}</div>
     </details>`;
   };
@@ -116,6 +116,39 @@ function describe(m, pages) {
   return `${pages ? `${pages} page(s), ` : ''}${m.routes.length} routes${kinds ? `, ${kinds}` : ''}, ${m.controls.length} controls (${danger} flagged destructive). Uncheck/check to change confirmation rules.`;
 }
 
+// ---- Enrich with AI (POST /api/enrich adds intent keywords, descriptions and example tasks; CONTRACT §7) ----
+const enrichBar = document.createElement('div');
+enrichBar.className = 'row';
+enrichBar.hidden = true;
+enrichBar.innerHTML = `<label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="enrich-on" checked style="width:auto"> Enrich with AI</label>
+  <button id="enrich-now" class="ghost">Enrich now</button><span class="status" id="enrich-status">Adds synonyms and example requests so the assistant understands what people mean, not just what the labels say.</span>`;
+$('tree').before(enrichBar);
+
+async function enrich(force = false) {
+  if (!manifest?.views?.length) { setStatus('enrich-status', 'Enrichment needs a v2 manifest with views (use the crawler or explorer).', true); return false; }
+  $('enrich-now').disabled = true;
+  setStatus('enrich-status', 'Enriching with AI… (about 10 seconds)');
+  try {
+    const r = await fetch(`${API}/api/enrich${force ? '?force=1' : ''}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(manifest) });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error);
+    manifest = data;
+    const n = manifest.views.filter((v) => v.keywords?.length).length;
+    setStatus('enrich-status', `Enriched ${n} of ${manifest.views.length} views.`);
+    renderTree();
+    return true;
+  } catch (e) {
+    setStatus('enrich-status', `Enrich failed (you can still save): ${e.message}`, true);
+    return false;
+  } finally { $('enrich-now').disabled = false; }
+}
+const needsEnrich = () => !!manifest?.views?.length && !manifest.enrichedAt;
+async function autoEnrich() {
+  enrichBar.hidden = false;
+  if ($('enrich-on').checked && needsEnrich()) await enrich();
+}
+$('enrich-now').addEventListener('click', () => enrich(true));
+
 $('tree').addEventListener('change', (e) => {
   const id = e.target.dataset?.id; if (!id) return;
   const c = manifest.controls.find((x) => x.id === id);
@@ -134,6 +167,7 @@ $('ingest').addEventListener('click', async () => {
     manifest = data.manifest;
     setStatus('ingest-status', describe(manifest, data.pages));
     renderTree();
+    await autoEnrich();
   } catch (e) {
     setStatus('ingest-status', `Crawl failed: ${e.message}`, true);
   } finally { $('ingest').disabled = false; }
@@ -181,6 +215,7 @@ $('explore-load').addEventListener('click', async () => {
     manifest = m;
     setStatus('explore-status', describe(manifest));
     renderTree();
+    await autoEnrich();
   } catch (e) {
     setStatus('explore-status', `Could not load manifest: ${e.message}`, true);
   } finally { $('explore-load').disabled = false; }
@@ -221,6 +256,10 @@ $('generate').addEventListener('click', async () => {
   }
   $('generate').disabled = true;
   try {
+    if ($('enrich-on').checked && needsEnrich()) { // enrich before saving, folding in any action-map edits
+      const keep = manifest; manifest = m;
+      if (!(await enrich())) manifest = keep; else m = manifest;
+    }
     const r = await fetch(`${API}/api/manifest`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(m) });
     const data = await r.json();
     if (!r.ok) throw new Error(data.error);

@@ -65,19 +65,31 @@ export function findView(q: string): View | undefined {
     || vs.find((v) => v.title.toLowerCase() === t) || vs.find((v) => v.id.toLowerCase().endsWith('/' + t));
 }
 
-/** Indented title outline of the view tree for the prompt. Degrades depth, then truncates, to fit `budget` chars. */
-export function viewOutline(budget = 3000): string {
+/**
+ * Indented outline of the view tree for the prompt (deterministic: manifest order). Titles only at first, degrading depth,
+ * then truncating, to fit `budget` chars. If the titles fit with room to spare, each view's short `desc` (enrichment) is added
+ * after its title, dropping desc from the deepest levels first until the whole outline fits.
+ */
+export function viewOutline(budget = 4096): string {
   const vs = allViews();
-  const render = (maxDepth: number) => {
+  const kids = new Map<string, View[]>();
+  for (const v of vs) if (v.parent) (kids.get(v.parent) ?? kids.set(v.parent, []).get(v.parent)!).push(v);
+  const render = (maxDepth: number, descDepth = -1) => {
     const lines: string[] = [];
     const walk = (v: View, d: number) => {
-      lines.push(`${'  '.repeat(d)}- ${v.title}${v.kind === 'page' ? ` (${v.route})` : ` [${v.kind}]`}`);
-      if (d < maxDepth) for (const c of vs.filter((x) => x.parent === v.id)) walk(c, d + 1);
+      const desc = d <= descDepth && v.desc ? ` — ${v.desc.replace(/\s+/g, ' ').trim()}` : '';
+      lines.push(`${'  '.repeat(d)}- ${v.title}${v.kind === 'page' ? ` (${v.route})` : ` [${v.kind}]`}${desc}`);
+      if (d < maxDepth) for (const c of kids.get(v.id) ?? []) walk(c, d + 1);
     };
     for (const r of vs.filter((v) => !v.parent)) walk(r, 0);
     return lines.join('\n');
   };
   let s = '';
-  for (let d = 6; d >= 0; d--) { s = render(d); if (s.length <= budget) return s; }
+  for (let d = 6; d >= 0; d--) {
+    s = render(d);
+    if (s.length > budget) continue;
+    if (vs.some((v) => v.desc)) for (let dd = d; dd >= 0; dd--) { const withDesc = render(d, dd); if (withDesc.length <= budget) return withDesc; }
+    return s;
+  }
   return s.slice(0, budget).replace(/\n[^\n]*$/, '') + '\n- …';
 }

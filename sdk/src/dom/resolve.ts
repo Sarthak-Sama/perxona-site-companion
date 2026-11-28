@@ -1,11 +1,14 @@
-import type { Match, ManifestControl, ViewKind } from '../types';
+import type { Match, ManifestControl, View, ViewKind } from '../types';
 import { state, clean } from '../state';
 import { allInteractive, idOf, isVisible, labelOf, roleOf, currentRoute } from './snapshot';
 import { isDanger } from './guard';
-import { allViews } from './views';
+import { allViews, viewById, graph } from './views';
 
 const norm = (s: string) => clean(s).toLowerCase().replace(/[^a-z0-9¥$€.\s-]/g, ' ');
-const STOP = new Set(['the', 'a', 'an', 'my', 'to', 'of', 'and', 'or', 'for', 'in', 'on', 'me', 'i', 'please', 'button', 'go', 'open', 'show']);
+const STOP = new Set(['the', 'a', 'an', 'my', 'to', 'of', 'and', 'or', 'for', 'in', 'on', 'me', 'i', 'please', 'button', 'go', 'open', 'show',
+  've', 'll', 's', 't', 'd', 'm', 're', 'it', 'is', 'are', 'am', 'who', 'what', 'how', 'can', 'you', 'want', 'need', 'would', 'like', 'with', 'that', 'this', 'do', 'make', 'get', 'more', 'each']);
+// Crude suffix stripping so "muted"/"mute", "blocked"/"block", "cheaper"/"cheap" line up (only used as an extra match path).
+const stem = (t: string) => (t.length > 4 ? t.replace(/(ing|ed|er|es|ly|s)$/, '') : t).replace(/e$/, '').replace(/(.)\1$/, '$1');
 const tokens = (s: string) => norm(s).split(/[\s-]+/).filter((t) => t && !STOP.has(t));
 
 /** A fuzzy label match is only trusted if some query token of length >= 3 equals or prefixes a token of the label. */
@@ -21,8 +24,10 @@ function score(query: string, hay: string): number {
   if (nh === nq) return 10;
   let s = nh.includes(nq) ? 4 : 0;
   let hits = 0;
+  const hs = h.map(stem);
   for (const t of q) {
     if (h.includes(t)) { s += 2; hits++; }
+    else if (t.length > 3 && hs.includes(stem(t))) { s += 1.8; hits += 0.9; }
     else if (h.some((x) => x.startsWith(t) || t.startsWith(x)) && t.length > 2) { s += 1; hits += 0.5; }
   }
   // Covering more of the query beats covering one word of a short label; long labels are only mildly penalised.
@@ -80,12 +85,32 @@ export function resolveRegion(target: string): Element | null {
   return best.matches('[aria-label]') && !best.matches('h1,h2,h3,h4') ? best : best.closest('section, [role=region], [role=tabpanel], [role=dialog], fieldset, table, .card, div') || best;
 }
 
+/** Intent score of a view from its enrichment (keywords, desc, tasks); 0 when the manifest is not enriched. Always below a label match. */
+function intentScore(query: string, v: View): number {
+  if (!v.keywords?.length && !v.desc && !v.tasks?.length) return 0;
+  const ks = (v.keywords ?? []).map((k) => score(query, k)).sort((a, b) => b - a);
+  const kw = (ks[0] ?? 0) + 0.25 * (ks[1] ?? 0);
+  const text = score(query, `${v.desc ?? ''} ${(v.tasks ?? []).join(' ')}`) * 0.5;
+  return Math.max(kw, text);
+}
+
 export function search(query: string): Match[] {
   const out = new Map<string, Match>();
+  const vcache = new Map<string, number>();
+  const vscore = (id: string | undefined) => { // 0.3x of the owning view's intent score, so controls of a matching view surface
+    const v = id ? viewById(id) : undefined;
+    if (!v) return 0;
+    if (!vcache.has(v.id)) vcache.set(v.id, intentScore(query, v) * 0.3);
+    return vcache.get(v.id)!;
+  };
+  const g = graph();
   for (const c of state.manifest.controls) {
-    const s = score(query, `${c.label} ${c.id} ${(c.revealPath ?? []).join(' ')} ${c.route.replace(/[#/]/g, ' ')}`) + score(query, `${c.label} ${c.id}`);
+    const lbl = score(query, `${c.label} ${c.id} ${(c.revealPath ?? []).join(' ')} ${c.route.replace(/[#/]/g, ' ')}`) + score(query, `${c.label} ${c.id}`);
+    const kw = (c.keywords ?? []).reduce((m, k) => Math.max(m, score(query, k)), 0);
+    const vid = g.controlView.get(c.id);
+    const s = lbl + kw + vscore(vid);
     if (s < 1) continue;
-    out.set(c.id, { id: c.id, label: c.label, route: c.route, role: c.role, danger: c.danger || undefined, where: [c.route, ...(c.revealPath ?? [])].join(' > '), score: +s.toFixed(2) });
+    out.set(c.id, { id: c.id, label: c.label, route: c.route, role: c.role, danger: c.danger || undefined, where: [c.route, ...(c.revealPath ?? [])].join(' > '), ...(vid ? { view: vid } : {}), score: +s.toFixed(2) });
   }
   const route = currentRoute();
   for (const el of allInteractive()) {
@@ -107,11 +132,11 @@ export function search(query: string): Match[] {
 }
 
 /** Views (pages, tabs, accordions, dialogs…) matching a query, best first. */
-export function searchViews(query: string, limit = 3): { id: string; kind: ViewKind; title: string; route: string; path: string[]; summary?: string }[] {
+export function searchViews(query: string, limit = 3): { id: string; kind: ViewKind; title: string; route: string; path: string[]; summary?: string; desc?: string }[] {
   return allViews()
-    .map((v) => ({ v, s: Math.max(score(query, v.title) * 1.5, score(query, `${v.title} ${v.summary ?? ''} ${v.id.replace(/[/-]/g, ' ')}`)) }))
+    .map((v) => ({ v, s: Math.max(score(query, v.title) * 1.5, score(query, `${v.title} ${v.summary ?? ''} ${v.id.replace(/[/-]/g, ' ')}`), intentScore(query, v)) }))
     .filter((x) => x.s >= 1.5)
     .sort((a, b) => b.s - a.s)
     .slice(0, limit)
-    .map(({ v }) => ({ id: v.id, kind: v.kind, title: v.title, route: v.route, path: v.path, ...(v.summary ? { summary: v.summary } : {}) }));
+    .map(({ v }) => ({ id: v.id, kind: v.kind, title: v.title, route: v.route, path: v.path, ...(v.summary ? { summary: v.summary } : {}), ...(v.desc ? { desc: v.desc } : {}) }));
 }
