@@ -11,6 +11,18 @@ async function perxonaGet(path) {
 }
 const firstId = async (path, field) => (await perxonaGet(`${path}?size=1`)).items?.[0]?.[field] ?? '';
 
+// The dock's 300x280 stage paints its own background: prefer a scene tagged background:transparent, else the first one.
+// PERXONA_SCENE_ID / ?scene= (the snippet's data-scene) always win and skip this lookup.
+let sceneCache = { at: 0, id: '' };
+async function pickScene() {
+  if (sceneCache.id && Date.now() - sceneCache.at < 600_000) return sceneCache.id;
+  const items = (await perxonaGet('/assets/scenes?size=100')).items ?? [];
+  const t = items.find((s) => (s.tags ?? []).includes('background:transparent')) ?? items[0];
+  const id = t?.scene_id ?? '';
+  if (id) sceneCache = { at: Date.now(), id };
+  return id;
+}
+
 export async function GET(req) {
   const u = new URL(req.url);
   const region = env('PERXONA_REGION', 'asia');
@@ -21,7 +33,7 @@ export async function GET(req) {
   try {
     [avatarId, sceneId, perxonaVoiceId] = await Promise.all([
       avatarId || firstId('/assets/avatars', 'avatar_id'),
-      sceneId || firstId('/assets/scenes', 'scene_id'),
+      sceneId || pickScene(),
       perxonaVoiceId || firstId('/voices', 'id'),
     ]);
     if (avatarId) {

@@ -58,7 +58,12 @@ async function boot() {
   const ui = buildUi();
   ui.setState('offline');
   presenter.mount(ui.stage);
-  presenter.loadEngine(cfg).catch((e) => state.log('[presenter] engine', e));
+  presenter.onAvatar((a) => ui.avatar(a));
+  let avatarTap = false; // our "tap to enable avatar voice" pill is up
+  presenter.onUnlocked(() => { if (avatarTap && !needTap) { ui.hideTap(); } avatarTap = false; });
+  presenter.loadEngine(cfg).catch((e) => state.log('[presenter] engine', e)); // preload at boot; <sv-presenter> is created once it is defined
+
+  if (ds.preinit !== undefined || /[?&]pxo-preinit\b/.test(location.search)) void presenter.init(cfg); // debug: boot the avatar without waiting for the click
 
   // --- speech output -------------------------------------------------------
   const recentSpoken: { text: string; at: number }[] = [];
@@ -166,8 +171,12 @@ async function boot() {
     if (started) return; started = true;
     ui.startOverlay.remove();
     ui.setState('connecting');
-    await presenter.unlock().catch((e) => state.log('[presenter] unlock', e)); // first await keeps the gesture
-    presenter.init(cfg).then((ok) => { state.log('[presenter] init', ok); if (ok) presenter.retryUnlock(); });
+    presenter.unlock(); // synchronous resumeAudioPlayback() inside the click; init() below unlocks again after Ready
+    presenter.init(cfg).then(async (ok) => {
+      state.log('[presenter] init', ok);
+      // Ready arrives long after the click (Safari wants a fresh gesture for audio): if still locked, ask for one tap.
+      if (ok && !(await presenter.tryUnlock())) { avatarTap = true; ui.showTap(() => { avatarTap = false; void presenter.tryUnlock(); }); }
+    });
     if (voiceMode === 'eleven') tts.fetchTts('On it.').catch(() => {});
     startMic();
     try { await agent.start(); session.activate(); } catch (e) { tel.error('start', e); ui.activity(`⚠️ ${(e as Error).message}`); ui.setState('offline'); started = false; }
