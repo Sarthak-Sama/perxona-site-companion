@@ -3,6 +3,7 @@ import { state } from './state';
 import { buildUi } from './ui';
 import * as presenter from './voice/presenter';
 import * as tts from './voice/ttsQueue';
+import * as lipsync from './voice/lipsync';
 import * as stt from './voice/stt';
 import * as agent from './voice/agent';
 import { clientTools, hooks, tools } from './tools';
@@ -214,7 +215,7 @@ async function boot() {
     }, 400);
   }
 
-  (window as any).PerxonaOperator = { explore, tools, say: tts.say, send: userSaid, state, dom: { ...dom, resolve, search, reveal }, presenter, start, ...(DEBUG ? { noteUserYes } : {}) /* e2e debug only */, manifestInfo };
+  (window as any).PerxonaOperator = { explore, tools, say: tts.say, interrupt: tts.interrupt, send: userSaid, state, dom: { ...dom, resolve, search, reveal }, presenter, lipsync, start, ...(DEBUG ? { noteUserYes } : {}) /* e2e debug only */, manifestInfo };
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

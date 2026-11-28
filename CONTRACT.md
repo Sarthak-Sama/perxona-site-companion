@@ -70,7 +70,8 @@ type RecipeStep = { action: 'click'|'toggle'|'fill'|'select'|'goto'|'wait'; targ
 | route | req | res |
 |---|---|---|
 | `GET /api/config` | – | `{perxonaPubKey, region, presenterUrl, avatarId, sceneId, voiceMode, defaultVoiceId, motions:[{id,name}]}` |
-| `POST /api/tts` | `{text, voiceId?}` | `audio/mpeg` bytes (full MP3); ElevenLabs is used for TTS only |
+| `POST /api/tts` | `{text, voiceId?}` | `audio/mpeg` bytes (full MP3, builder preview); ElevenLabs is used for TTS only |
+| `POST /api/tts` | `{text, voiceId?, timestamps:true}` | JSON `{audio_base64 (mp3_44100_64), alignment, normalized_alignment, durMs}` via ElevenLabs `/with-timestamps` (alignment = `{characters[], character_start_times_seconds[], character_end_times_seconds[]}`; used for lip-sync). Model `eleven_flash_v2_5`; both modes use `voice_settings.speed` = env `TTS_SPEED` (default 1.12, clamped 0.7–1.2), so the alignment already reflects the speed. |
 | `POST /api/agent` | `{system: string (≤40 KB), messages: [{role:'user'\|'assistant'\|'tool',…}] (≤60)}` | `text/event-stream`: OpenAI `chat.completion.chunk` SSE proxied from the LLM (`delta.content`, `delta.tool_calls`), ends `data: [DONE]`. Replaces `GET /api/agent-session`. |
 | `GET /api/voices` | – | `{voices:[{voice_id,name,preview_url}]}` |
 | `GET /api/crawl?url=` | – | `{manifest, pages:n, bytes:n}` |
@@ -90,6 +91,12 @@ type RecipeStep = { action: 'click'|'toggle'|'fill'|'select'|'goto'|'wait'; targ
 - `dom/spotlight.ts`: `spotlight(el, note, ms?)`, `clearSpotlight()`, `confirmChip(el, label) → Promise<boolean>`
 - `dom/guard.ts`: `isDanger(el)`, `noteUserYes()`, `hasFreshYes()`, `consumeYes()`
 - `voice/presenter.ts`, `voice/agent.ts`, `voice/stt.ts`, `voice/ttsQueue.ts`, `tools.ts`, `prompt.ts`, `ui.ts`, `index.ts`
+- `voice/lipsync.ts` + `voice/visemes.ts`: **lip sync** (eleven mode). Perxona audio is muted (`presenter.muteAudio`); `ttsQueue` fetches `{audio, alignment}` and `lipsync.enqueue()` decodes the MP3, schedules it gaplessly on its own `AudioContext`, and every animation frame sets `presenter.setExpressionWeight(aa|ih|ou|ee|oh)`:
+  - Shape: alignment timeline (`normalized_alignment` preferred; English graphemes and kana to visemes, bilabials close the lips briefly, consonants hold a neighbouring vowel at reduced weight), looked up at *audible* time + `config.LEAD_MS` (40). Audible time = `getOutputTimestamp()` mapped through `performanceTime`, fallback `currentTime - outputLatency - baseLatency`.
+  - Amount: RMS envelope of the decoded buffer (gate closes the mouth in silences); attack/release smoothing; last 30% of a span blends into the next viseme.
+  - Fallback: decode failure or suspended context uses `<audio>` + analyser RMS; no presenter means audio only.
+  - Body motion (`config.BODY_MODE`): `motion-only` (default; `[MOTION id]` cues fire at their aligned character time), `silent-present` (`presentWithAudio` of a silent WAV, measured to start Perxona's performance 1.5–3 s late), `none`. Overrides: `?pxo-body=…&pxo-lead=…`.
+  - Telemetry event `lipsync {clip_ms, onset_audible_ms, first_mouth_ms, lead_ms, mode, body}`. `PerxonaOperator.lipsync` exposes `on()`, `config`, `stats`, `probe()` for tests; `public/avatar-lab.html` (+ `public/sdk/lab.js`, built by `npm run build`) is the manual sync lab; `scripts/e2e-lipsync.mjs` the automated check.
 
 ## 6. Demo-site conventions (for any site that wants best results; the demo sandbox MUST follow)
 
