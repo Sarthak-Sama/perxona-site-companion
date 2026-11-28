@@ -21,6 +21,8 @@ let engine: Promise<void> | null = null;
 export let ready = false;
 let failed = false;
 let unlocked = false;
+let lastGesture = 0;
+const GESTURE_WINDOW = 4000;
 let fallbackAudio: HTMLAudioElement | null = null;
 const listeners = new Set<(s: string) => void>();
 export const onPerformance = (fn: (s: string) => void) => listeners.add(fn);
@@ -44,7 +46,10 @@ export function mount(container: HTMLElement) {
   container.append(el);
   el.addEventListener('PRESENTER_STATUS', (e: any) => {
     state.log('[presenter]', e.detail?.status, e.detail?.message ?? '');
-    if (e.detail?.status === 'Ready') { ready = true; el!.updateCameraAngle?.('halfbody'); }
+    if (e.detail?.status === 'Ready') {
+      ready = true; el!.updateCameraAngle?.('halfbody');
+      if (!unlocked && Date.now() - lastGesture < GESTURE_WINDOW) void tryUnlock();
+    }
     if (e.detail?.status === 'Failed') failed = true;
   });
   el.addEventListener('CONNECT_KEY_REJECTED', () => { failed = true; state.log('[presenter] connect key rejected — check domain allowlist'); });
@@ -52,14 +57,48 @@ export function mount(container: HTMLElement) {
     talking = e.detail?.state === 'Talking';
     listeners.forEach((f) => f(e.detail?.state));
   });
+  armGestureRetry();
   return el;
 }
 
-/** Must be called synchronously inside a user gesture (first await of the click handler). */
-export async function unlock() {
-  try { await engine; } catch {}
-  if (el && typeof el.resumeAudioPlayback === 'function') { await el.resumeAudioPlayback(); unlocked = true; }
+/** resumeAudioPlayback() throws "Presenter is not ready" until the engine is initialised, and may hang without a gesture. */
+let unlocking: Promise<boolean> | null = null;
+export function tryUnlock(): Promise<boolean> {
+  if (unlocked) return Promise.resolve(true);
+  if (unlocking) return unlocking;
+  if (!el || typeof el.resumeAudioPlayback !== 'function') return Promise.resolve(false);
+  unlocking = Promise.race([
+    el.resumeAudioPlayback().then(() => true),
+    new Promise<boolean>((r) => setTimeout(() => r(false), 2500)),
+  ]).then((ok) => { if (ok) { unlocked = true; state.log('[presenter] unlocked'); } return ok; })
+    .catch((e) => { state.log('[presenter] unlock', String(e)); return false; })
+    .finally(() => { unlocking = null; });
+  return unlocking;
 }
+
+/** Until unlocked, every user gesture is another chance (capture phase, so page handlers can't swallow it). */
+let armed = false;
+function armGestureRetry() {
+  if (armed) return; armed = true;
+  const onGesture = () => {
+    lastGesture = Date.now();
+    if (unlocked) { off(); return; }
+    tryUnlock().then((ok) => { if (ok) off(); });
+  };
+  const off = () => { for (const t of ['pointerdown', 'keydown']) document.removeEventListener(t, onGesture, true); armed = false; };
+  for (const t of ['pointerdown', 'keydown']) document.addEventListener(t, onGesture, true);
+}
+
+/** Call synchronously inside a user gesture (first line of the click handler). May fail now (engine not ready); retried later. */
+export async function unlock() {
+  lastGesture = Date.now();
+  armGestureRetry();
+  try { await engine; } catch {}
+  void tryUnlock();
+}
+
+/** After init: the engine can accept resumeAudioPlayback now. */
+export function retryUnlock() { if (!unlocked) void tryUnlock(); }
 
 export async function init(cfg: Config) {
   if (!el || failed) return false;
@@ -80,6 +119,7 @@ function playFallback(audio: ArrayBuffer): Promise<void> {
   return new Promise((res) => {
     const url = URL.createObjectURL(new Blob([audio], { type: 'audio/mpeg' }));
     fallbackAudio = new Audio(url);
+    if (!unlocked && Date.now() - lastGesture < GESTURE_WINDOW) void tryUnlock(); // still inside a gesture: unlock the avatar engine too
     talking = true; listeners.forEach((f) => f('Talking'));
     const done = () => { talking = false; listeners.forEach((f) => f('Idle')); URL.revokeObjectURL(url); res(); };
     fallbackAudio.onended = done; fallbackAudio.onerror = done;

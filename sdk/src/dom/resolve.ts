@@ -1,7 +1,8 @@
-import type { Match, ManifestControl } from '../types';
+import type { Match, ManifestControl, ViewKind } from '../types';
 import { state, clean } from '../state';
 import { allInteractive, idOf, isVisible, labelOf, roleOf, currentRoute } from './snapshot';
 import { isDanger } from './guard';
+import { allViews } from './views';
 
 const norm = (s: string) => clean(s).toLowerCase().replace(/[^a-z0-9¥$€.\s-]/g, ' ');
 const STOP = new Set(['the', 'a', 'an', 'my', 'to', 'of', 'and', 'or', 'for', 'in', 'on', 'me', 'i', 'please', 'button', 'go', 'open', 'show']);
@@ -97,4 +98,14 @@ export function search(query: string): Match[] {
     if (s >= 1) out.set(`route:${r.route}`, { id: r.route, label: `Page: ${r.title}`, route: r.route, role: 'page', score: +(s - 0.5).toFixed(2) });
   }
   return [...out.values()].sort((a, b) => b.score - a.score).slice(0, 5);
+}
+
+/** Views (pages, tabs, accordions, dialogs…) matching a query, best first. */
+export function searchViews(query: string, limit = 3): { id: string; kind: ViewKind; title: string; route: string; path: string[]; summary?: string }[] {
+  return allViews()
+    .map((v) => ({ v, s: Math.max(score(query, v.title) * 1.5, score(query, `${v.title} ${v.summary ?? ''} ${v.id.replace(/[/-]/g, ' ')}`)) }))
+    .filter((x) => x.s >= 1.5)
+    .sort((a, b) => b.s - a.s)
+    .slice(0, limit)
+    .map(({ v }) => ({ id: v.id, kind: v.kind, title: v.title, route: v.route, path: v.path, ...(v.summary ? { summary: v.summary } : {}) }));
 }

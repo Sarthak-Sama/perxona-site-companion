@@ -4,20 +4,28 @@ export type ManifestControl = {
   revealPath?: string[]; danger?: boolean; role?: string; recipe?: RecipeStep[];
 };
 export type Manifest = { site: string; routes: { route: string; title: string }[]; controls: ManifestControl[] };
+// Manifest v2 / site graph (CONTRACT §7)
 export type ViewKind = 'page' | 'tab' | 'accordion' | 'dialog' | 'drawer' | 'menu' | 'section';
 export type View = {
-  id: string; kind: ViewKind; route: string; title: string;
+  id: string;            // stable slug, e.g. "settings-privacy/safety/blocked-accounts"
+  kind: ViewKind;
+  route: string;         // page route that contains it ("#/settings/privacy" or "/pricing")
+  title: string;         // human title (tab/accordion/dialog label or page h1)
   parent?: string;       // parent view id (pages have none)
-  path: string[];        // opener control ids to click, in order, from the route
-  summary?: string;      // <=140 chars
+  path: string[];        // opener control ids to click, in order, starting from the route (empty for pages)
+  summary?: string;      // <=140 chars: headings + key text
 };
 export type ManifestV2 = {
-  version: 2; site: string; generatedBy: 'static' | 'explorer';
+  version: 2;
+  site: string;
+  generatedBy: 'static' | 'explorer';
   routes: { route: string; title: string }[];
   views: View[];
-  controls: (ManifestControl & { view: string })[];
+  controls: (ManifestControl & { view: string })[];   // view = id of the innermost view containing it
   unvisited?: string[];  // same-origin path routes the explorer could not enter without a full page load
 };
+/** What the SDK holds at runtime: a v1 manifest, or a v2 one (views present). */
+export type LoadedManifest = Manifest & { version?: 2; generatedBy?: 'static' | 'explorer'; views?: View[] };
 export type ElementInfo = { id: string; label: string; role: string; state?: string; hidden?: boolean; danger?: boolean };
 export type PageSummary = { route: string; title: string; headings: string[]; elements: ElementInfo[] };
 export type Match = { id: string; label: string; route: string; role?: string; hidden?: boolean; danger?: boolean; where?: string; score: number };

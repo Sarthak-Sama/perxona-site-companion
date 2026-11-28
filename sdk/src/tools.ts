@@ -1,7 +1,8 @@
-import type { ActAction } from './types';
+import type { ActAction, View } from './types';
 import { state, sleep, clean } from './state';
 import { snapshot, labelOf, idOf, mainRoot, currentRoute, isVisible } from './dom/snapshot';
-import { resolve, resolveRegion, search, controlById } from './dom/resolve';
+import { resolve, resolveRegion, search, searchViews, controlById } from './dom/resolve';
+import { findView, topViews, childViews, controlsOfView, viewOfControl } from './dom/views';
 import { reveal, navigate } from './dom/reveal';
 import { act as doAct } from './dom/act';
 import { spotlight, confirmChip, dismissChip } from './dom/spotlight';
@@ -44,6 +45,58 @@ async function guarded(el: Element, label: string): Promise<string | null> {
   return out({ status: 'NEEDS_CONFIRMATION', label, message: `"${label}" is destructive. Ask the user to confirm out loud, then call act again with confirmed=true after they say yes.` });
 }
 
+/** Re-open a view the way a user would: go to its route, then click each opener (skipping ones already open). */
+async function replayPath(view: View): Promise<string[]> {
+  const log: string[] = [];
+  if (view.route && view.route !== '*' && view.route !== currentRoute()) {
+    if (!(await navigate(view.route))) return log;
+    log.push(`page ${view.route}`);
+  }
+  for (const id of view.path ?? []) {
+    const o = resolve(id);
+    if (!o) break;
+    if (!isVisible(o)) await reveal(o);
+    const open = o.getAttribute('aria-expanded') === 'true' || o.getAttribute('aria-selected') === 'true';
+    if (!open) { o.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior }); (o as HTMLElement).click(); await sleep(220); }
+    log.push(labelOf(o) || id);
+  }
+  return log;
+}
+
+const briefView = (v: View) => ({ id: v.id, kind: v.kind, title: v.title, ...(v.summary ? { summary: v.summary } : {}) });
+
+type Step = { target: string; action: ActAction; value?: string; confirmed?: boolean };
+
+async function actCore({ target, action, value, confirmed }: Step, pace = 600): Promise<string> {
+  const c = controlById(target);
+  if (c?.recipe?.length && action === 'click') return tools.run_recipe({ id: c.id, confirmed });
+  let el = resolve(target);
+  if (!el) return notFound(target);
+  const opened = await reveal(el);
+  if (action !== 'highlight' && !isVisible(el)) {
+    // ARIA reveal didn't work: replay the recorded opener path of the control's view.
+    const ctl = c ?? controlById(el.getAttribute('data-op') ?? '');
+    const view = ctl && viewOfControl(ctl.id);
+    if (view?.path.length) {
+      opened.push(...(await replayPath(view)));
+      el = resolve(target) ?? el;
+    }
+  }
+  const label = labelOf(el);
+  if (action !== 'highlight') {
+    const blocked = await guarded(el, label);
+    if (blocked) return blocked;
+  }
+  spotlight(el, `${VERB[action] ?? 'Using'} **${label}**${value ? ` → ${value}` : ''}`, 2400);
+  await sleep(pace);
+  try {
+    const res = await doAct(el, action, value ?? '');
+    return out({ ok: true, ...(opened.length ? { opened } : {}), ...res });
+  } catch (e) {
+    return out({ ok: false, error: (e as Error).message });
+  }
+}
+
 export const tools = {
   async get_page() {
     return out(snapshot());
@@ -55,35 +108,54 @@ export const tools = {
       const el = resolve(matches[0].id);
       if (el && isVisible(el)) spotlight(el, `Found **${labelOf(el)}**`, 1500);
     }
-    return out({ matches });
+    const views = searchViews(query ?? '');
+    return out(views.length ? { matches, views } : { matches });
   },
 
   async go_to({ route }: { route: string }) {
+    const v = findView(clean(route));
+    if (v && v.kind !== 'page') {
+      await replayPath(v);
+      return out({ ok: true, view: v.id, ...snapshot({ limit: 30, includeHidden: false }) });
+    }
     const r = resolveRoute(route);
     const ok = await navigate(r);
     if (!ok) return out({ ok: true, note: 'full page navigation started' });
     return out({ ok: currentRoute() === r || !r.startsWith('#'), ...snapshot({ limit: 30, includeHidden: false }) });
   },
 
-  async act({ target, action, value, confirmed }: { target: string; action: ActAction; value?: string; confirmed?: boolean }) {
-    const c = controlById(target);
-    if (c?.recipe?.length && action === 'click') return tools.run_recipe({ id: c.id, confirmed });
-    const el = resolve(target);
-    if (!el) return notFound(target);
-    const opened = await reveal(el);
-    const label = labelOf(el);
-    if (action !== 'highlight') {
-      const blocked = await guarded(el, label);
-      if (blocked) return blocked;
+  async act(p: Step) {
+    return actCore(p);
+  },
+
+  /** Batch: run several act steps in one tool call (no LLM round-trip between them). Stops at the first confirmation or failure. */
+  async do_steps({ steps }: { steps: string | Step[] }) {
+    let list: Step[];
+    try { list = typeof steps === 'string' ? JSON.parse(steps) : (steps as unknown as Step[]); if (!Array.isArray(list)) throw new Error('not an array'); }
+    catch (e) { return out({ ok: false, error: `steps must be a JSON array of {target, action, value?}: ${(e as Error).message}` }); }
+    const done: { target: string; action: string; result: string }[] = [];
+    for (let i = 0; i < list.length; i++) {
+      const st = list[i];
+      if (!st?.target || !st.action) return out({ ok: false, done, failed: { index: i, error: 'step needs target and action' }, remaining: list.slice(i + 1) });
+      let r: any;
+      try { r = JSON.parse(await actCore(st, i === 0 ? 300 : 150)); } catch (e) { r = { ok: false, error: (e as Error).message }; }
+      if (r.status === 'NEEDS_CONFIRMATION') {
+        return out({ status: 'NEEDS_CONFIRMATION', done, pending: { index: i, label: r.label }, remaining: list.slice(i),
+          message: `Step ${i + 1} ("${r.label}") is destructive. Ask the user to confirm out loud; after they say yes call do_steps again with "remaining" as steps (the first step then goes through).` });
+      }
+      if (r.ok === false) return out({ ok: false, done, failed: { index: i, target: st.target, error: r.error, ...(r.suggestions ? { suggestions: r.suggestions } : {}) }, remaining: list.slice(i + 1) });
+      done.push({ target: st.target, action: st.action, result: r.result ?? 'ok' });
     }
-    spotlight(el, `${VERB[action] ?? 'Using'} **${label}**${value ? ` → ${value}` : ''}`, 2400);
-    await sleep(600);
-    try {
-      const res = await doAct(el, action, value ?? '');
-      return out({ ok: true, ...(opened.length ? { opened } : {}), ...res });
-    } catch (e) {
-      return out({ ok: false, error: (e as Error).message });
-    }
+    return out({ ok: true, done });
+  },
+
+  async site_map({ view }: { view?: string } = {}) {
+    const v = clean(view) ? findView(view!) : undefined;
+    if (clean(view) && !v) return out({ ok: false, error: `No view "${view}".`, suggestions: searchViews(view!).map(briefView) });
+    if (!v) return out({ view: null, children: topViews().map(briefView), controls: [] });
+    const controls = controlsOfView(v.id).filter((c) => c.role !== 'link' || !/^close-/.test(c.id)).slice(0, 40)
+      .map((c) => ({ id: c.id, label: c.label, role: c.role, ...(c.danger ? { danger: true } : {}) }));
+    return out({ view: v.id, kind: v.kind, title: v.title, route: v.route, children: childViews(v.id).map(briefView), controls });
   },
 
   async read({ target }: { target?: string } = {}) {

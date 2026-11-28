@@ -45,6 +45,10 @@ type RecipeStep = { action: 'click'|'toggle'|'fill'|'select'|'goto'|'wait'; targ
 | `act` | `target: string, action: click\|toggle\|fill\|select\|highlight, value?: string, confirmed?: boolean` | `{ok,result,state}` or `{status:"NEEDS_CONFIRMATION",label}` or `{ok:false,error}` |
 | `read` | `target?: string` | `{text}` (≤2 KB visible text) |
 | `run_recipe` | `id: string, confirmed?: boolean` | `{ok,log[]}` |
+| `site_map` | `view?: string` (view id, route or title) | `{view,kind,title,route,children:[{id,kind,title,summary?}],controls:[{id,label,role,danger?}] (≤40)}`; no view → `{view:null,children:<top-level pages>,controls:[]}` |
+| `do_steps` | `steps: [{target,action,value?}]` (array, or a JSON string of it) | `{ok,done:[{target,action,result}]}`; at a destructive step `{status:"NEEDS_CONFIRMATION",done,pending:{index,label},remaining:[…incl. the pending step]}`; on failure `{ok:false,done,failed:{index,error},remaining}`. Resume by calling `do_steps` with `remaining` after the user says yes. |
+
+`find` also returns `views:[{id,kind,title,route,path,summary?}]` (≤3) when views match. `go_to` accepts a view id (replays its opener `path`). `act` replays the control's view `path` when ARIA reveal cannot make it visible. Schemas for all tools in OpenAI function format: `lib/tool-schemas.js` (`TOOL_SCHEMAS`).
 
 `target` resolution order: `data-op-id` (assigned by snapshot, e.g. `op12`) → `data-op` value → manifest control id → CSS selector → fuzzy label match.
 

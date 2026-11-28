@@ -155,7 +155,7 @@ async function boot() {
     ui.startOverlay.remove();
     ui.setState('connecting');
     await presenter.unlock().catch((e) => state.log('[presenter] unlock', e)); // first await keeps the gesture
-    presenter.init(cfg).then((ok) => state.log('[presenter] init', ok));
+    presenter.init(cfg).then((ok) => { state.log('[presenter] init', ok); if (ok) presenter.retryUnlock(); });
     if (voiceMode === 'eleven') tts.fetchTts('On it.').catch(() => {});
     startMic();
     try { await agent.start(); } catch (e) { ui.activity(`⚠️ ${(e as Error).message}`); ui.setState('offline'); started = false; }
