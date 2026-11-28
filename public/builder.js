@@ -139,12 +139,67 @@ function station(id, state) { $(id).dataset.state = state; }
 
 // ---- Avatar, scene and voice (smart defaults; they can be changed any time) ----
 const niceAvatar = (n) => { const s = String(n).replace(/^cc\w*?_/, '').replace(/_/g, ' ').trim() || String(n); return s[0].toUpperCase() + s.slice(1); };
+const avatarSelect = $('avatar');
+let avatarCatalog = [];
+let defaultAvatarId = '';
+const avatarIndex = () => avatarCatalog.findIndex(({ id }) => id === (avatarSelect.value || defaultAvatarId));
+
+function renderAvatarPreview() {
+  const index = avatarIndex();
+  const avatar = avatarCatalog[index];
+  const frame = $('avatar-image');
+  const status = $('avatar-status');
+  frame.replaceChildren();
+  status.hidden = false;
+  status.textContent = 'Avatar preview unavailable.';
+  $('avatar-name').textContent = avatar ? `${avatar.name}. ` : '';
+  $('avatar-position').textContent = avatar ? `${index + 1} / ${avatarCatalog.length}` : '';
+  if (!avatar?.thumbnail) return;
+
+  const image = new Image();
+  image.alt = `${avatar.name} avatar preview`;
+  image.hidden = true;
+  image.onload = () => {
+    if (image.parentNode !== frame) return;
+    image.hidden = false;
+    status.hidden = true;
+  };
+  image.onerror = () => {
+    if (image.parentNode !== frame) return;
+    status.textContent = 'Avatar preview unavailable.';
+  };
+  status.textContent = 'Loading avatar preview…';
+  frame.append(image);
+  image.src = avatar.thumbnail;
+}
+
+function browseAvatars(direction) {
+  const current = avatarIndex();
+  const count = avatarCatalog.length;
+  const next = current < 0 ? (direction > 0 ? 0 : count - 1) : (current + direction + count) % count;
+  avatarSelect.value = avatarCatalog[next].id;
+  avatarSelect.dispatchEvent(new Event('change'));
+}
+avatarSelect.addEventListener('change', renderAvatarPreview);
+$('avatar-prev').addEventListener('click', () => browseAvatars(-1));
+$('avatar-next').addEventListener('click', () => browseAvatars(1));
+
 async function loadCatalog() {
   try {
-    const { avatars = [], scenes = [] } = await (await fetch(`${API}/api/avatars`)).json();
-    for (const a of avatars) $('avatar').append(new Option(niceAvatar(a.name), a.id));
+    const response = await fetch(`${API}/api/avatars`);
+    if (!response.ok) throw new Error('Avatar catalog unavailable');
+    const { avatars = [], scenes = [], defaultAvatarId: configuredDefault } = await response.json();
+    avatarCatalog = avatars.filter((a) => a.id).map((a) => ({ ...a, name: niceAvatar(a.name ?? a.id) }));
+    defaultAvatarId = configuredDefault ?? avatarCatalog[0]?.id ?? '';
+    const defaultAvatar = avatarCatalog.find((a) => a.id === defaultAvatarId);
+    if (defaultAvatar) avatarSelect.options[0].text = `Default (${defaultAvatar.name})`;
+    for (const a of avatarCatalog) avatarSelect.append(new Option(a.name, a.id));
     for (const s of scenes) $('scene').append(new Option(`${s.name}${s.tags?.includes('background:transparent') ? ' (transparent)' : ''}`, s.id));
-  } catch {}
+    $('avatar-nav').hidden = avatarCatalog.length <= (defaultAvatar ? 1 : 0);
+    renderAvatarPreview();
+  } catch {
+    $('avatar-status').textContent = 'Avatar catalog unavailable.';
+  }
 }
 async function loadVoices() {
   try {

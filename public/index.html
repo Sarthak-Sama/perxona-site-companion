@@ -223,7 +223,18 @@
     <div class="install-grid">
       <div class="persona">
         <h4>Look and voice</h4>
-        <div class="field"><label for="avatar">Avatar</label><div class="select"><select id="avatar"><option value="">Default (first in catalog)</option></select><svg class="ico"><use href="#i-updown"/></svg></div></div>
+        <div class="field"><label for="avatar">Avatar</label><div class="select"><select id="avatar"><option value="">Default</option></select><svg class="ico"><use href="#i-updown"/></svg></div></div>
+        <div class="avatar-preview">
+          <div class="avatar-stage">
+            <div class="avatar-image" id="avatar-image"></div>
+            <p id="avatar-status" role="status">Loading avatar preview…</p>
+          </div>
+          <div class="avatar-nav" id="avatar-nav" hidden>
+            <button class="btn ghost sm" id="avatar-prev" type="button" aria-label="Previous avatar"><svg class="ico" aria-hidden="true"><use href="#i-chev"/></svg></button>
+            <span role="status"><span class="sr" id="avatar-name"></span><span id="avatar-position"></span></span>
+            <button class="btn ghost sm" id="avatar-next" type="button" aria-label="Next avatar"><svg class="ico" aria-hidden="true"><use href="#i-chev"/></svg></button>
+          </div>
+        </div>
         <div class="field"><label for="scene">Scene</label><div class="select"><select id="scene"><option value="">Default</option></select><svg class="ico"><use href="#i-updown"/></svg></div></div>
         <div class="voice-row">
           <div class="field"><label for="voice">Voice</label><div class="select"><select id="voice"><option value="">Loading voices…</option></select><svg class="ico"><use href="#i-updown"/></svg></div></div>
