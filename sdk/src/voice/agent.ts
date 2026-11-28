@@ -5,6 +5,7 @@ import * as tts from './ttsQueue';
 import { state } from '../state';
 import { YES_RE, NO_RE } from '../dom/guard';
 import * as tel from '../telemetry';
+import * as session from '../session';
 
 type ToolFns = Record<string, (p: any) => Promise<string>>;
 type Opts = {
@@ -42,6 +43,8 @@ let lastPageNote = '';
 let ctl: AbortController | null = null;
 let runId = 0;
 let running: Promise<void> = Promise.resolve();
+// The assistant message + results of the tool round currently executing (not in `history` until the round completes).
+let inflight: { assistant: Msg; done: Msg[]; calls: ToolCall[]; i: number } | null = null;
 
 export function configure(o: Opts) {
   opts = o;
@@ -158,9 +161,9 @@ async function runTool(c: ToolCall): Promise<string> {
   try { return await fn(args); } catch (e) { return JSON.stringify({ ok: false, error: (e as Error).message }); }
 }
 
-async function loop(id: number, c: AbortController) {
+async function loop(id: number, c: AbortController, noGuard = false) {
   const live = () => id === runId && !c.signal.aborted;
-  let retried = false;
+  let retried = noGuard; // a resumed run continues a task: the skipped-act guard does not apply
   let mustAsk = false; // a tool returned NEEDS_CONFIRMATION: next turn may only speak the question
   try {
     for (let i = 0; i < MAX_ITER && live(); i++) {
@@ -187,21 +190,27 @@ async function loop(id: number, c: AbortController) {
       if (turn.text) opts.onAgentText(turn.text);
       if (!turn.calls.length) { if (turn.text) history.push({ role: 'assistant', content: turn.text }); return; }
       const results: Msg[] = [];
+      inflight = { assistant: { role: 'assistant', content: turn.text || null, tool_calls: turn.calls }, done: results, calls: turn.calls, i: 0 };
       mustAsk = false;
       for (const call of turn.calls) {
+        inflight.i = results.length;
         const content = !live() ? JSON.stringify({ ok: false, error: 'cancelled: the user interrupted' })
           : mustAsk ? JSON.stringify({ ok: false, error: 'skipped: waiting for the user to confirm the previous step' })
           : await runTool(call);
+        // A full page navigation started: this page is going away. The pending result is written by the next page (resume()).
+        if (session.navigatingTo()) return;
         if (content.includes('NEEDS_CONFIRMATION')) mustAsk = true;
         results.push({ role: 'tool', tool_call_id: call.id, content });
       }
       // push atomically so history never holds an assistant tool_calls message without its results
-      history.push({ role: 'assistant', content: turn.text || null, tool_calls: turn.calls }, ...results);
+      history.push(inflight.assistant, ...results);
+      inflight = null;
     }
     if (live()) opts.onError('agent stopped after too many steps');
   } catch (e) {
     if (live()) { state.log('[agent] error', e); opts.onError((e as Error).message); }
   } finally {
+    inflight = null;
     if (id === runId) opts.onDone?.();
   }
 }
@@ -221,9 +230,54 @@ export async function send(text: string) {
   if (page && page !== lastPageNote) { notes.push(`current page: ${page}`); lastPageNote = page; }
   const content = [...notes.map((n) => `[context] ${n}`), text].join('\n');
   history.push({ role: 'user', content });
+  startRun();
+}
+
+function startRun(noGuard = false) {
   const c = (ctl = new AbortController());
   const id = ++runId;
-  running = loop(id, c);
+  running = loop(id, c, noGuard);
+}
+
+// --- session continuity (multi-page sites): see session.ts / CONTRACT §8 ---------------------------------------------
+/** State for session.ts. forNavigation adds the in-flight tool round: its assistant message, finished results, and which call navigates. */
+export function sessionSource(mic: () => boolean): session.Source {
+  return {
+    mic,
+    snapshot(forNavigation) {
+      if (!forNavigation || !inflight) return { history: history.slice() };
+      return {
+        history: [...history, inflight.assistant, ...inflight.done],
+        toolCallId: inflight.calls[inflight.i]?.id,
+        skipped: inflight.calls.slice(inflight.i + 1).map((c) => c.id),
+      };
+    },
+  };
+}
+
+/** Start over (End button): empty history; the next start() greets again. */
+export function reset() { abort(); history = []; pending = []; lastPageNote = ''; inflight = null; }
+
+/** Restore the history saved by the previous page (no greeting, no run). */
+export function restore(saved: any[]) { history = saved as Msg[]; }
+
+/**
+ * Continue a task across a full page load: answer the tool call that navigated (and skip the rest of its round),
+ * add a context note about the new page and run the loop so the model finishes the remaining steps.
+ */
+export function resume(task: session.PendingTask, page: string) {
+  const answered = new Set(history.filter((m): m is Extract<Msg, { role: 'tool' }> => m.role === 'tool').map((m) => m.tool_call_id));
+  const last = [...history].reverse().find((m) => m.role === 'assistant' && m.tool_calls?.length) as Extract<Msg, { role: 'assistant' }> | undefined;
+  const intent = task.remainingIntent && typeof task.remainingIntent === 'object' ? (task.remainingIntent as Record<string, unknown>) : {};
+  for (const call of last?.tool_calls ?? []) {
+    if (answered.has(call.id)) continue;
+    history.push({ role: 'tool', tool_call_id: call.id, content: call.id === task.toolCallId
+      ? JSON.stringify({ ok: true, navigated: task.route, ...intent, note: 'The page was loaded. Continue the user request here; anything listed in "remaining" has NOT been done yet.' })
+      : JSON.stringify({ ok: false, error: 'skipped: the page navigated before this call ran; redo it if still needed' }) });
+  }
+  history.push({ role: 'user', content: `[context] page loaded: ${page}` });
+  lastPageNote = opts.pageNote?.() ?? '';
+  startRun(true);
 }
 
 /** Queue a note for the model; it rides along with the next user message (keeps the cached prefix intact). */

@@ -16,6 +16,9 @@ const CSS_TEXT = `
 #pxo-dock .pxo-min{position:absolute;right:10px;top:10px;all:unset;cursor:pointer;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.4);display:grid;place-items:center;font-size:14px}
 #pxo-dock .pxo-start{position:absolute;inset:0;display:grid;place-items:center;background:rgba(10,8,30,.55);backdrop-filter:blur(2px)}
 #pxo-dock .pxo-start button{all:unset;cursor:pointer;padding:12px 20px;border-radius:99px;background:#7c5cff;color:#fff;font-weight:600;box-shadow:0 8px 24px rgba(124,92,255,.5)}
+#pxo-dock .pxo-tap{all:unset;cursor:pointer;position:absolute;left:50%;bottom:14px;transform:translateX(-50%);padding:7px 16px;border-radius:99px;background:#7c5cff;color:#fff;font-weight:600;font-size:13px;box-shadow:0 6px 20px rgba(124,92,255,.55)}
+#pxo-dock .pxo-end{all:unset;cursor:pointer;margin-left:auto;padding:7px 12px;border-radius:99px;background:#2a2550;color:#d9d6ff;font-size:12px}
+#pxo-dock .pxo-end:hover{background:#4a2a50}
 #pxo-dock .pxo-body{padding:10px 14px 12px}
 #pxo-dock .pxo-cap{min-height:40px;max-height:84px;overflow:auto;font-size:13px;color:#d9d6ff}
 #pxo-dock .pxo-cap .you{color:#9a96c8;font-size:12px;display:block;margin-bottom:2px}
@@ -54,6 +57,7 @@ export function buildUi() {
       <div class="pxo-act"></div>
       <div class="pxo-row">
         <button class="pxo-mic" title="Toggle microphone" aria-label="Toggle microphone">🎙</button>
+        <button class="pxo-end" title="End the session" aria-label="End assistant session">End</button>
         <input class="pxo-typed" placeholder="Type a command… (Ctrl+K)" aria-label="Type a command">
       </div>
     </div>`;
@@ -66,6 +70,7 @@ export function buildUi() {
   const mic = $<HTMLButtonElement>('.pxo-mic');
   const input = $<HTMLInputElement>('.pxo-typed');
   const startOverlay = $<HTMLDivElement>('.pxo-start');
+  const endBtn = $<HTMLButtonElement>('.pxo-end');
 
   $('.pxo-min').addEventListener('click', (e) => { e.stopPropagation(); dock.classList.add('min'); });
   dock.addEventListener('click', () => dock.classList.contains('min') && dock.classList.remove('min'));
@@ -75,7 +80,18 @@ export function buildUi() {
 
   const LABEL: Record<string, string> = { idle: 'Ready', listening: 'Listening', thinking: 'Working…', talking: 'Speaking', offline: 'Offline', connecting: 'Connecting…' };
   return {
-    stage, mic, input, startOverlay,
+    stage, mic, input, startOverlay, endBtn,
+    /** Put the "Talk to this site" overlay back (after End). */
+    showStart() { if (!startOverlay.isConnected) stage.append(startOverlay); },
+    /** "Tap to continue" pill (audio / mic need a gesture after a page reload). `onTap` runs inside the click. */
+    showTap(onTap: () => void) {
+      if (stage.querySelector('.pxo-tap')) return;
+      const b = document.createElement('button');
+      b.className = 'pxo-tap'; b.textContent = 'Tap to continue';
+      b.addEventListener('click', (e) => { e.stopPropagation(); b.remove(); onTap(); });
+      stage.append(b);
+    },
+    hideTap() { stage.querySelector('.pxo-tap')?.remove(); },
     setState(s: string) { dock.dataset.state = s; pill.textContent = LABEL[s] ?? s; },
     caption(text: string, you?: string) {
       cap.innerHTML = '';

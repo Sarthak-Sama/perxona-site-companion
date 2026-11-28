@@ -1,6 +1,7 @@
 import { sleep } from '../state';
 import { labelOf, isVisible, currentRoute } from './snapshot';
 import { resolve } from './resolve';
+import * as session from '../session';
 
 const isHiddenContainer = (el: Element) =>
   el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true' || (el instanceof HTMLElement && getComputedStyle(el).display === 'none');
@@ -11,17 +12,27 @@ async function waitFor(cond: () => boolean, ms = 1200) {
   return cond();
 }
 
-/** Go to a route. Hash routes stay in-page; path routes do a full navigation. */
-export async function navigate(route: string): Promise<boolean> {
-  if (!route || route === currentRoute()) return true;
+const normPath = (p: string) => p.replace(/\/index\.html?$/, '/').replace(/(.)\/$/, '$1');
+/** Same document? ("/a/index.html" == "/a/"; query and hash ignored). */
+export function samePath(route: string, than = location.pathname): boolean {
+  try { return normPath(new URL(route, location.href).pathname) === normPath(new URL(than, location.href).pathname); } catch { return route === than; }
+}
+
+/**
+ * Go to a route. Hash routes stay in-page; path routes do a full navigation (resolves false: the page unloads).
+ * With an active assistant session the history and the pending tool call are saved first, so the next page resumes the task.
+ * `intent` (e.g. {remaining:[steps]}) rides along into the tool result the next page hands to the model.
+ */
+export async function navigate(route: string, intent?: unknown): Promise<boolean> {
+  if (!route || route === currentRoute() || (route.startsWith('/') && samePath(route))) return true;
   if (route.startsWith('#')) {
     location.hash = route;
     await waitFor(() => { const s = document.querySelector(`[data-route="${CSS.escape(route)}"]`); return !s || isVisible(s); });
     await sleep(120);
     return true;
   }
-  if (route.startsWith('/') && route !== location.pathname) {
-    sessionStorage.setItem('pxo:navigated', route);
+  if (route.startsWith('/') && !samePath(route)) {
+    session.beforeNavigate(route, intent);
     location.href = route;
     return false; // page unloads
   }
