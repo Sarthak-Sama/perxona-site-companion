@@ -12,6 +12,7 @@ import { dismissChip } from './dom/spotlight';
 import * as dom from './dom/snapshot';
 import { resolve, search } from './dom/resolve';
 import { reveal } from './dom/reveal';
+import { explore } from './explore/explore';
 
 const script = (document.currentScript as HTMLScriptElement | null) ?? document.querySelector<HTMLScriptElement>('script[src*="operator.js"]');
 const ds: Record<string, string | undefined> = { ...(script?.dataset ?? {}) };
@@ -162,7 +163,22 @@ async function boot() {
   ui.startOverlay.querySelector('button')!.addEventListener('click', start);
   ui.input.addEventListener('focus', () => { if (!started) start(); });
 
-  (window as any).PerxonaOperator = { tools, say: tts.say, send: userSaid, state, dom: { ...dom, resolve, search, reveal }, presenter, start, noteUserYes /* e2e debug */ };
+  // --- explorer (?pxo-explore): crawl the live site, POST the ManifestV2, show its URL ------------------
+  if (/[?&]pxo-explore\b/.test(location.search)) {
+    setTimeout(async () => {
+      try {
+        const m = await explore({ onProgress: (msg) => ui.activity(`🗺 ${msg}`) });
+        ui.activity(`🗺 ${m.views.length} views, ${m.controls.length} controls · saving…`);
+        const r = await fetch(`${API}/api/manifest`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(m) });
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+        console.log('[operator] explorer manifest:', j.url, m);
+        ui.activity(`🗺 Manifest: ${j.url}`);
+      } catch (e) { console.warn('[operator] explore failed', e); ui.activity(`⚠️ explore: ${(e as Error).message}`); }
+    }, 400);
+  }
+
+  (window as any).PerxonaOperator = { explore, tools, say: tts.say, send: userSaid, state, dom: { ...dom, resolve, search, reveal }, presenter, start, noteUserYes /* e2e debug */ };
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
