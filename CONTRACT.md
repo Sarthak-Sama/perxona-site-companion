@@ -35,7 +35,7 @@ type ManifestControl = {
 type RecipeStep = { action: 'click'|'toggle'|'fill'|'select'|'goto'|'wait'; target?: string; value?: string; ms?: number };
 ```
 
-## 3. Client tools (ElevenLabs agent, all `type:"client"`, `expects_response:true`)
+## 3. Client tools (executed in the browser by our own agent loop; exposed to the LLM as OpenAI function tools, see "LLM loop" below)
 
 | tool | params | returns (string, JSON) |
 |---|---|---|
@@ -45,6 +45,10 @@ type RecipeStep = { action: 'click'|'toggle'|'fill'|'select'|'goto'|'wait'; targ
 | `act` | `target: string, action: click\|toggle\|fill\|select\|highlight, value?: string, confirmed?: boolean` | `{ok,result,state}` or `{status:"NEEDS_CONFIRMATION",label}` or `{ok:false,error}` |
 | `read` | `target?: string` | `{text}` (≤2 KB visible text) |
 | `run_recipe` | `id: string, confirmed?: boolean` | `{ok,log[]}` |
+| `site_map` | `view?: string` (view id, route or title) | `{view,kind,title,route,children:[{id,kind,title,summary?}],controls:[{id,label,role,danger?}] (≤40)}`; no view → `{view:null,children:<top-level pages>,controls:[]}` |
+| `do_steps` | `steps: [{target,action,value?}]` (array, or a JSON string of it) | `{ok,done:[{target,action,result}]}`; at a destructive step `{status:"NEEDS_CONFIRMATION",done,pending:{index,label},remaining:[…incl. the pending step]}`; on failure `{ok:false,done,failed:{index,error},remaining}`. Resume by calling `do_steps` with `remaining` after the user says yes. |
+
+`find` also returns `views:[{id,kind,title,route,path,summary?}]` (≤3) when views match. `go_to` accepts a view id (replays its opener `path`). `act` replays the control's view `path` when ARIA reveal cannot make it visible. Schemas for all tools in OpenAI function format: `lib/tool-schemas.js` (`TOOL_SCHEMAS`).
 
 `target` resolution order: `data-op-id` (assigned by snapshot, e.g. `op12`) → `data-op` value → manifest control id → CSS selector → fuzzy label match.
 
@@ -56,8 +60,8 @@ type RecipeStep = { action: 'click'|'toggle'|'fill'|'select'|'goto'|'wait'; targ
 | route | req | res |
 |---|---|---|
 | `GET /api/config` | – | `{perxonaPubKey, region, presenterUrl, avatarId, sceneId, voiceMode, defaultVoiceId, motions:[{id,name}]}` |
-| `POST /api/tts` | `{text, voiceId?}` | `audio/mpeg` bytes (full MP3) |
-| `GET /api/agent-session` | – | `{signedUrl}` |
+| `POST /api/tts` | `{text, voiceId?}` | `audio/mpeg` bytes (full MP3); ElevenLabs is used for TTS only |
+| `POST /api/agent` | `{system: string (≤40 KB), messages: [{role:'user'\|'assistant'\|'tool',…}] (≤60)}` | `text/event-stream`: OpenAI `chat.completion.chunk` SSE proxied from the LLM (`delta.content`, `delta.tool_calls`), ends `data: [DONE]`. Replaces `GET /api/agent-session`. |
 | `GET /api/voices` | – | `{voices:[{voice_id,name,preview_url}]}` |
 | `GET /api/crawl?url=` | – | `{manifest, pages:n, bytes:n}` |
 | `POST /api/manifest` | `Manifest` | `{id, url}` |
@@ -118,3 +122,12 @@ type ManifestV2 = {
 - The **agent** gets the view tree (titles only, indented, ≤3 KB) in its prompt, plus the new tool `site_map`.
   - `site_map {view?: string}` → `{view, children:[{id,kind,title,summary}], controls:[{id,label,role,danger}]}`. With no view it returns the top level.
   - `find` searches views and controls. `act` uses `path` to reach a control when ARIA reveal fails.
+
+## 8. LLM loop (replaces the ElevenLabs Conversational Agent)
+
+- **Server** (`api/agent.js`): validates the body, then calls `${LLM_BASE_URL}/chat/completions` (OpenAI-compatible, ai&) with `Authorization: Bearer LLM_API_KEY`, `model=LLM_MODEL`, `tools=TOOL_SCHEMAS` (`lib/tool-schemas.js`), `reasoning_effort:"none"`, `max_tokens:400`, `temperature:0.3`, `stream:true`, and pipes the SSE body straight back. The server owns model/tools/params. A 5xx or no response headers within 8 s retries once on `LLM_FALLBACK_MODEL`. Env: `LLM_API_KEY` (required), `LLM_BASE_URL` (default `https://api.aiand.com/v1`), `LLM_MODEL` (default `deepseek-ai/deepseek-v4.1-flash-1017`), `LLM_FALLBACK_MODEL` (default `deepseek-ai/deepseek-v4-pro`).
+- **Client** (`sdk/src/voice/agent.ts`) holds the history (user / assistant(+`tool_calls`) / tool messages; trimmed at user-message boundaries so tool pairs stay intact). The system prompt is built once in `configure()` and never changes between requests (prefix-cache friendly); dynamic state (page route, `context()` notes) goes in the latest user message as `[context] …`.
+- **Turn**: parse the SSE; `delta.content` is sentence-chunked and each complete sentence goes to the TTS queue immediately (`onAgentDelta`), so speech starts before the turn ends. `delta.tool_calls` are accumulated by `index` (`id`, `function.name`, `function.arguments` fragments). When the stream ends with tool calls they run sequentially via the client tools, the assistant message and the `role:"tool"` results are pushed, and the loop calls the LLM again (max 8 iterations). `pxo:agent` fires with the full assistant text at the end of each LLM turn, `pxo:delta` per spoken sentence, `pxo:tool` per tool call.
+- **Barge-in**: `agent.abort()` cancels the in-flight fetch and the pending loop; `index.ts` calls it (plus `tts.interrupt()`) when the user speaks while busy or talking.
+- **Confirmation guard**: if the first turn after a fresh request ends with no tool call and only a confirmation-style question ("Go ahead?"), it is discarded unspoken and re-run once with a hidden `[system]` note telling the model to call `act`/`do_steps` first (the page issues `NEEDS_CONFIRMATION` itself).
+- `scripts/setup-agent.mjs` is legacy (ElevenLabs agent) and unused.

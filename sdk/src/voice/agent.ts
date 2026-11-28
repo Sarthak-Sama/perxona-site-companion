@@ -3,6 +3,7 @@
 // dynamic state (page route, context notes) rides in the latest user message.
 import * as tts from './ttsQueue';
 import { state } from '../state';
+import { YES_RE, NO_RE } from '../dom/guard';
 
 type ToolFns = Record<string, (p: any) => Promise<string>>;
 type Opts = {
@@ -26,6 +27,9 @@ type Msg =
   | { role: 'tool'; tool_call_id: string; content: string };
 
 const MAX_ITER = 8;
+// A first-turn reply that only asks for confirmation (no tool call) means the model skipped act; the page's own guard never ran.
+const CONFIRM_Q_RE = /\b(go ahead|confirm|are you sure|shall i|should i|proceed)\b[^?]*\?/i;
+const RETRY_NOTE = '[system] Do not ask first. Call the act/do_steps tool now; the page will ask for confirmation itself.';
 const TRIM_AT = 40;   // trim lazily (in blocks) so the message prefix stays stable between trims
 const KEEP = 30;
 
@@ -75,9 +79,10 @@ function makeChunker(emit: (s: string) => void) {
   return { push: (t: string) => { buf += t; drain(false); }, flush: () => drain(true) };
 }
 
-type Turn = { text: string; calls: ToolCall[] };
+type Turn = { text: string; calls: ToolCall[]; held: string[] };
 
-async function streamTurn(signal: AbortSignal, onText: (full: string) => void): Promise<Turn> {
+/** hold: from the first sentence ending in "?" onward, don't hand sentences to TTS yet (returned in `held`). */
+async function streamTurn(signal: AbortSignal, onText: (full: string) => void, hold: boolean): Promise<Turn> {
   const r = await fetch(`${opts.api}/api/agent`, {
     method: 'POST', signal,
     headers: { 'Content-Type': 'application/json' },
@@ -87,7 +92,11 @@ async function streamTurn(signal: AbortSignal, onText: (full: string) => void): 
 
   let text = '';
   const calls: ToolCall[] = [];
-  const chunker = makeChunker((s) => opts.onAgentDelta?.(s, text));
+  const held: string[] = [];
+  const chunker = makeChunker((s) => {
+    if (hold && (held.length || /\?["')\]]*(\s*\[MOTION[^\]]*\])?$/.test(s))) held.push(s);
+    else opts.onAgentDelta?.(s, text);
+  });
   const reader = r.body.getReader();
   const dec = new TextDecoder();
   let buf = '';
@@ -126,7 +135,13 @@ async function streamTurn(signal: AbortSignal, onText: (full: string) => void): 
   } finally { try { reader.releaseLock(); } catch {} }
   chunker.flush();
   const done = calls.filter(Boolean).map((c, i) => ({ ...c, id: c.id || `call_${Date.now()}_${i}` }));
-  return { text: text.trim(), calls: done };
+  return { text: text.trim(), calls: done, held };
+}
+
+/** The user message (minus [context] lines) is a yes/no answer rather than a new request. */
+function isAnswer(m: { content: string }): boolean {
+  const t = m.content.split('\n').filter((l) => !l.startsWith('[context]')).join(' ').trim();
+  return t.length < 60 && (YES_RE.test(t) || NO_RE.test(t));
 }
 
 async function runTool(c: ToolCall): Promise<string> {
@@ -140,18 +155,28 @@ async function runTool(c: ToolCall): Promise<string> {
 
 async function loop(id: number, c: AbortController) {
   const live = () => id === runId && !c.signal.aborted;
+  let retried = false;
   try {
     for (let i = 0; i < MAX_ITER && live(); i++) {
       trim();
       let turn: Turn;
       let partial = '';
       try {
-        turn = await streamTurn(c.signal, (t) => { partial = t; });
+        // Only the first turn after a fresh request can be a skipped-act confirmation question.
+        const first = history[history.length - 1]?.role === 'user' && !isAnswer(history[history.length - 1] as { content: string });
+        turn = await streamTurn(c.signal, (t) => { partial = t; }, first && !retried);
       } catch (e) {
         if (!live()) { if (partial.trim()) history.push({ role: 'assistant', content: partial.trim() }); return; }
         throw e;
       }
       if (!live()) { if (turn.text) history.push({ role: 'assistant', content: turn.text }); return; }
+      if (!turn.calls.length && !retried && turn.held.length && CONFIRM_Q_RE.test(turn.text)) {
+        retried = true; // discard the unspoken question and make the model act first
+        history.push({ role: 'user', content: RETRY_NOTE });
+        continue;
+      }
+      const full = turn.text;
+      for (const s of turn.held) opts.onAgentDelta?.(s, full);
       if (turn.text) opts.onAgentText(turn.text);
       if (!turn.calls.length) { if (turn.text) history.push({ role: 'assistant', content: turn.text }); return; }
       const results: Msg[] = [];

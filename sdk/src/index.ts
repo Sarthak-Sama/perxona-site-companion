@@ -34,6 +34,8 @@ const TOOL_LABEL: Record<string, (p: any) => string> = {
   act: (p) => `👆 ${p.action} ${p.target}${p.value ? ` = ${p.value}` : ''}`,
   read: (p) => `📖 Reading ${p.target || 'page'}`,
   run_recipe: (p) => `⚙️ Recipe ${p.id}`,
+  site_map: (p) => `🗺 Browsing ${p.view || 'the site map'}`,
+  do_steps: (p) => `⚙️ Running ${Array.isArray(p.steps) ? p.steps.length : ''} steps`,
 };
 
 async function loadManifest(): Promise<Manifest | null> {
@@ -161,7 +163,7 @@ async function boot() {
     ui.startOverlay.remove();
     ui.setState('connecting');
     await presenter.unlock().catch((e) => state.log('[presenter] unlock', e)); // first await keeps the gesture
-    presenter.init(cfg).then((ok) => state.log('[presenter] init', ok));
+    presenter.init(cfg).then((ok) => { state.log('[presenter] init', ok); if (ok) presenter.retryUnlock(); });
     if (voiceMode === 'eleven') tts.fetchTts('On it.').catch(() => {});
     startMic();
     try { await agent.start(); } catch (e) { ui.activity(`⚠️ ${(e as Error).message}`); ui.setState('offline'); started = false; }
