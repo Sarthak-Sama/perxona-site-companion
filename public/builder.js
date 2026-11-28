@@ -1,16 +1,74 @@
-// Builder: avatar + voice + crawl → manifest → snippet. Plain JS, no build.
+// Builder: URL → scan → site map → snippet, plus the hero mini demo. Plain JS, no build.
 const $ = (id) => document.getElementById(id);
 const API = location.origin;
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 let manifest = null;
 let manifestUrl = '';
 let siteSaved = '';
 
-const setStatus = (id, msg, err = false) => { const el = $(id); el.textContent = msg; el.classList.toggle('err', err); };
+const setStatus = (id, msg, err = false) => { const el = $(id); el.textContent = msg; el.classList.toggle('err', err); el.classList.remove('ok'); };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const busy = (id, on) => { $(id).classList.toggle('busy', on); };
 const ico = (n, cls = '') => `<svg class="ico ${cls}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const scrollTo = (el, block = 'start') => el.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block });
+const originOf = (raw) => { try { const u = new URL(String(raw).trim()); return /^https?:$/.test(u.protocol) ? u.origin : ''; } catch { return ''; } };
+const hostOf = (raw) => { try { return new URL(raw).host; } catch { return raw; } };
 
-// ---- Scan animation slot (window.ScanViz is optional; every call is a no-op if it is absent) ----
+// ---- Theme: follows the system, with a manual override ----
+const root = document.documentElement;
+const sysDark = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme(t) {
+  if (t) root.dataset.theme = t; else delete root.dataset.theme;
+  root.dataset.dark = (t ? t === 'dark' : sysDark.matches) ? '1' : '0';
+}
+let theme = ''; try { theme = localStorage.getItem('pxo-theme') || ''; } catch {}
+applyTheme(theme);
+sysDark.addEventListener?.('change', () => applyTheme(theme));
+$('theme-btn').addEventListener('click', () => {
+  theme = root.dataset.dark === '1' ? 'light' : 'dark';
+  applyTheme(theme);
+  try { localStorage.setItem('pxo-theme', theme); } catch {}
+});
+
+// ---- The companion: eyes follow the pointer everywhere ----
+const faces = [...document.querySelectorAll('.peeker, .stage-blob, .mb-face')];
+let lookRaf = 0, lookX = 0, lookY = 0;
+function look(x, y) {
+  lookX = x; lookY = y;
+  if (lookRaf) return;
+  lookRaf = requestAnimationFrame(() => {
+    lookRaf = 0;
+    for (const f of faces) {
+      const r = f.getBoundingClientRect(); if (!r.width) continue;
+      const dx = lookX - (r.left + r.width / 2), dy = lookY - (r.top + r.height / 2);
+      const d = Math.max(1, Math.hypot(dx, dy)), k = Math.min(1, d / 260);
+      f.style.setProperty('--lx', ((dx / d) * k).toFixed(3));
+      f.style.setProperty('--ly', ((dy / d) * k).toFixed(3));
+    }
+  });
+}
+addEventListener('pointermove', (e) => look(e.clientX, e.clientY), { passive: true });
+
+// The peeker on the URL box reacts to typing.
+const peeker = $('peeker');
+function moodFromUrl() {
+  const v = $('site-url').value.trim();
+  peeker.classList.toggle('happy', !!originOf(v));
+  peeker.classList.toggle('unsure', !!v && !originOf(v));
+}
+$('site-url').addEventListener('input', () => {
+  peeker.classList.remove('typing'); void peeker.offsetWidth; peeker.classList.add('typing');
+  const r = $('site-url').getBoundingClientRect();
+  look(r.left + Math.min(r.width - 20, 24 + $('site-url').value.length * 8.5), r.top + r.height / 2);
+  moodFromUrl();
+  $('url-help').classList.remove('err');
+  $('check-url').value = $('site-url').value;
+  if (!$('explore-url').value) $('explore-url').placeholder = $('site-url').value;
+});
+
+// ---- Scan stage + progress rail. window.ScanViz is optional: every call is a no-op if it is absent ----
 let _viz = null;
 function getViz() {
   if (_viz || !window.ScanViz) return _viz;
@@ -25,28 +83,90 @@ const vizStats = (m) => ({
   danger: m.controls.filter((c) => c.danger).length,
 });
 
+const RAIL = ['fetch', 'parse', 'views', 'enrich', 'save'];
+const LINES = {
+  fetch: (u) => `Knocking on ${hostOf(u)}…`,
+  parse: () => 'Reading the pages…',
+  views: () => 'Opening tabs, menus and dialogs in my head…',
+  enrich: () => 'Learning the words people use for things…',
+  save: () => 'Saving your site map…',
+};
+let scanUrl = '';
+function stageSay(t) { $('stage-line').textContent = t; }
+function beam(on) {
+  const idle = $('stage-idle'); let b = idle.querySelector('.scan-beam');
+  if (on && !b) { b = document.createElement('div'); b.className = 'scan-beam'; idle.prepend(b); }
+  if (!on && b) b.remove();
+}
+function railSet(p, state) {
+  const i = RAIL.indexOf(p);
+  document.querySelectorAll('#rail li').forEach((li, n) => {
+    if (state === 'reset') { li.className = ''; return; }
+    if (n < i) { if (!li.classList.contains('err')) li.className = 'done'; }
+    if (n === i) li.className = state;
+  });
+}
+const scan = {
+  start(url) { scanUrl = url; railSet('fetch', 'reset'); $('stage').dataset.phase = 'fetch'; beam(true); vz('start', url); },
+  phase(p) {
+    vz('phase', p);
+    railSet(p, 'on');
+    $('stage').dataset.phase = p;
+    if (LINES[p]) stageSay(LINES[p](scanUrl));
+    beam(true);
+  },
+  reveal(m) {
+    vz('reveal', m);
+    railSet('views', 'done');
+    const n = m.controls.filter((c) => c.role !== 'link').length;
+    $('stage').dataset.phase = 'reveal'; beam(false);
+    stageSay(`Found ${m.views?.length ? `${plural(m.views.length, 'view')} and ` : ''}${plural(n, 'control')}.`);
+  },
+  settle(p) { railSet(p, 'done'); $('stage').dataset.phase = 'reveal'; beam(false); },
+  done(m) {
+    vz('done', vizStats(m));
+    railSet('save', 'done');
+    $('stage').dataset.phase = 'done'; beam(false);
+    stageSay('All set. Your companion knows its way around.');
+  },
+  error(msg, p) {
+    vz('error', msg);
+    const on = document.querySelector('#rail li.on');
+    if (on) on.className = 'err'; else if (p) railSet(p, 'err');
+    $('stage').dataset.phase = 'error'; beam(false);
+    stageSay(`Hmm, that didn't work: ${msg}`);
+  },
+};
+
+function station(id, state) { $(id).dataset.state = state; }
+
+// ---- Avatar, scene and voice (smart defaults; they can be changed any time) ----
+const niceAvatar = (n) => { const s = String(n).replace(/^cc\w*?_/, '').replace(/_/g, ' ').trim() || String(n); return s[0].toUpperCase() + s.slice(1); };
 async function loadCatalog() {
   try {
     const { avatars = [], scenes = [] } = await (await fetch(`${API}/api/avatars`)).json();
-    for (const a of avatars) $('avatar').append(new Option(a.name, a.id));
+    for (const a of avatars) $('avatar').append(new Option(niceAvatar(a.name), a.id));
     for (const s of scenes) $('scene').append(new Option(`${s.name}${s.tags?.includes('background:transparent') ? ' (transparent)' : ''}`, s.id));
   } catch {}
 }
-
 async function loadVoices() {
   try {
     const r = await fetch(`${API}/api/voices`);
     const { voices = [], error } = await r.json();
     if (!r.ok) throw new Error(error);
     $('voice').innerHTML = '';
-    for (const v of voices) $('voice').append(new Option(`${v.name}${v.labels?.accent ? ` · ${v.labels.accent}` : ''}`, v.voice_id));
+    for (const v of voices) {
+      const [first, ...rest] = String(v.name).split(' - ');
+      const acc = v.labels?.accent ? ` (${v.labels.accent})` : '';
+      $('voice').append(new Option(`${first}${rest.length ? `: ${rest.join(' - ')}` : ''}${acc}`, v.voice_id));
+    }
   } catch (e) {
     $('voice').innerHTML = '<option value="">Default voice</option>';
     setStatus('voice-status', `Could not list voices: ${e.message}`, true);
   }
 }
 
-// ---- Voice preview: idle → loading → playing, and a second press stops it ----
+// Voice preview: idle → loading → playing, and a second press stops it.
 let previewAudio = null;
 function setPreview(state) {
   const btn = $('preview');
@@ -87,38 +207,45 @@ $('preview').addEventListener('click', async () => {
   }
 });
 $('voice').addEventListener('change', stopPreview);
+for (const id of ['avatar', 'scene', 'voice']) $(id).addEventListener('change', () => { if (!$('snippet').hidden) renderSnippet(); });
 
+// ---- Site map: a board of page cards with nested views and "ask first" toggles ----
 const KIND_ICON = { page: 'page', tab: 'tab', accordion: 'accordion', dialog: 'dialog', drawer: 'drawer', menu: 'menu', section: 'section' };
 const kindIco = (k) => ico(KIND_ICON[k] || 'dot', 'kico');
+const shown = (c) => c.role !== 'link';
 
 function ctlRow(c) {
-  return `<div class="ctl ${c.danger ? 'danger' : ''}"><input type="checkbox" class="check" title="Ask for confirmation before running" aria-label="Ask before running ${esc(c.label)}" data-id="${esc(c.id)}" ${c.danger ? 'checked' : ''}><div class="l"><span>${esc(c.label)}</span><code>${esc(c.id)}</code></div><span class="path">${esc((c.revealPath || []).join(' › '))}</span></div>`;
+  const path = (c.revealPath || []).join(' › ');
+  return `<div class="ctl ${c.danger ? 'danger' : ''}" data-t="${esc(`${c.label} ${c.id}`.toLowerCase())}">
+    <div class="l"><span data-label="${esc(c.label)}">${esc(c.label)}</span><code>${esc(c.id)}</code></div>
+    <label class="ask1" title="Ask for confirmation before running"><input type="checkbox" aria-label="Ask before running ${esc(c.label)}" data-id="${esc(c.id)}" ${c.danger ? 'checked' : ''}>Ask first<span class="hand">${ico('hand')}</span></label>
+    <span class="path">${esc(path)}</span>
+  </div>`;
 }
 
-// Per-kind counts, e.g. "9 page · 13 tab · 5 accordion"
 function kindCounts(m) {
   const k = {};
   for (const v of m.views || []) k[v.kind] = (k[v.kind] || 0) + 1;
   return k;
 }
 
-// Chips above the outline: per-kind view counts, control total, and how many ask first.
 function renderKinds() {
   const k = kindCounts(manifest);
-  const n = manifest.controls.filter((c) => c.role !== 'link').length;
+  const n = manifest.controls.filter(shown).length;
   const danger = manifest.controls.filter((c) => c.danger).length;
-  const chip = (num, label, cls = '') => `<span class="chip ${cls}"><b>${num}</b> ${label}</span>`;
+  let i = 0;
+  const chip = (num, label, cls = '') => `<span class="chip ${cls}" style="--i:${i++}"><b>${num}</b> ${label}</span>`;
   $('kinds').innerHTML = Object.entries(k).map(([name, v]) => chip(v, v === 1 ? name : `${name}s`)).join('') + chip(n, n === 1 ? 'control' : 'controls') + (danger ? chip(danger, 'ask first', 'warn') : '');
-  $('kinds').hidden = false;
 }
 
 function showTree() {
   $('outline').hidden = false;
+  $('map-empty').hidden = true;
   renderKinds();
+  applyFilter();
 }
 
 function renderTree() {
-  const shown = (c) => c.role !== 'link';
   if (!Array.isArray(manifest.views) || !manifest.views.length) return renderFlatTree(); // v1 manifest
   const views = manifest.views;
   const kids = new Map();
@@ -142,72 +269,83 @@ function renderTree() {
     const tip = [v.summary, v.path?.length && `Opened via ${v.path.join(' › ')}`, v.tasks?.length && `Try: ${v.tasks.slice(0, 3).map((t) => `“${t}”`).join(', ')}`].filter(Boolean).join('\n');
     return line ? `<span class="sub" title="${esc(tip)}">${esc(line)}</span>` : '';
   };
-  const node = (v, depth) => {
+  const node = (v, depth, i = 0) => {
     const own = ctls.get(v.id) || [];
     const subs = kids.get(v.id) || [];
     const n = total(v);
-    return `<details class="view k-${esc(v.kind)}" ${depth === 0 && dangerIn(v) ? 'open' : ''}>
-      <summary>${ico('chev', 'chev')}${kindIco(v.kind)}<span class="nm" title="${esc(v.kind)}">${esc(v.title)}<em>${esc(v.kind)}</em></span><span class="meta">${dangerIn(v) ? '<i class="dng" title="Contains destructive controls"></i>' : ''}${n ? `${n} ${n === 1 ? 'control' : 'controls'}` : ''}</span>${sub(v)}</summary>
+    const open = depth === 0 && (dangerIn(v) || i === 0);
+    return `<details class="view k-${esc(v.kind)}" data-vid="${esc(v.id)}" data-t="${esc(v.title.toLowerCase())}" ${open ? 'open data-open' : ''} style="--i:${i}">
+      <summary>${ico('chev', 'chev')}${kindIco(v.kind)}<span class="nm">${esc(v.title)}<em>${esc(v.kind)}</em></span><span class="meta">${dangerIn(v) ? `<span class="dng" title="Has controls that ask first">${ico('hand')}</span>` : ''}${n ? `<span class="n" title="${plural(n, 'control')}">${n}</span>` : ''}</span>${sub(v)}</summary>
       <div class="vbody">${own.map(ctlRow).join('')}${subs.map((ch) => node(ch, depth + 1)).join('')}</div>
     </details>`;
   };
   const roots = kids.get('') || [];
   const loose = ctls.get('') || [];
-  $('tree').innerHTML = roots.map((v) => node(v, 0)).join('') + (loose.length ? `<details class="view"><summary>${ico('chev', 'chev')}${ico('folder', 'kico')}<span class="nm">Other controls</span><span class="meta">${loose.length}</span></summary><div class="vbody">${loose.map(ctlRow).join('')}</div></details>` : '');
+  $('tree').innerHTML = roots.map((v, i) => node(v, 0, i)).join('') + (loose.length ? `<details class="view k-other" data-vid="_other" data-t="other controls" style="--i:${roots.length}"><summary>${ico('chev', 'chev')}${ico('folder', 'kico')}<span class="nm">Other controls<em>loose</em></span><span class="meta"><span class="n">${loose.length}</span></span></summary><div class="vbody">${loose.map(ctlRow).join('')}</div></details>` : '');
+  renderStrip([...roots.map((v) => ({ id: v.id, title: v.title, kind: v.kind, n: total(v), d: dangerIn(v) })), ...(loose.length ? [{ id: '_other', title: 'Other', kind: 'other', n: loose.length, d: loose.some((c) => c.danger) }] : [])]);
   showTree();
 }
 
 function renderFlatTree() {
   const groups = new Map();
   for (const c of manifest.controls) {
-    if (c.role === 'link') continue;
-    const k = c.route;
-    if (!groups.has(k)) groups.set(k, []);
-    groups.get(k).push(c);
+    if (!shown(c)) continue;
+    if (!groups.has(c.route)) groups.set(c.route, []);
+    groups.get(c.route).push(c);
   }
   const title = (r) => manifest.routes.find((x) => x.route === r)?.title || r;
-  $('tree').innerHTML = [...groups].map(([route, list]) => `
-    <details class="view k-page" ${list.some((c) => c.danger) ? 'open' : ''}><summary>${ico('chev', 'chev')}${ico('page', 'kico')}<span class="nm">${esc(title(route))}<em>${esc(route)}</em></span><span class="meta">${list.length} ${list.length === 1 ? 'control' : 'controls'}</span></summary>
+  $('tree').innerHTML = [...groups].map(([route, list], i) => `
+    <details class="view k-page" data-vid="${esc(route)}" data-t="${esc(String(title(route)).toLowerCase())}" ${list.some((c) => c.danger) || i === 0 ? 'open data-open' : ''} style="--i:${i}"><summary>${ico('chev', 'chev')}${ico('page', 'kico')}<span class="nm">${esc(title(route))}<em>${esc(route)}</em></span><span class="meta"><span class="n">${list.length}</span></span></summary>
     <div class="vbody">${list.map(ctlRow).join('')}</div>
     </details>`).join('');
+  renderStrip([...groups].map(([route, list]) => ({ id: route, title: title(route), kind: 'page', n: list.length, d: list.some((c) => c.danger) })));
   showTree();
 }
 
-function describe(m, pages) {
-  const views = m.views?.length || 0;
-  const n = m.controls.filter((c) => c.role !== 'link').length;
-  const routes = m.routes.length;
-  return `Found ${views ? `${views} ${views === 1 ? 'view' : 'views'} and ` : ''}${n} ${n === 1 ? 'control' : 'controls'} across ${routes} ${routes === 1 ? 'route' : 'routes'}${pages ? ` (${pages} ${pages === 1 ? 'page' : 'pages'} fetched)` : ''}. Tick a control to make it ask before running.`;
+// Proportional strip: one segment per top-level area; click to jump to its card.
+function renderStrip(items) {
+  const list = items.filter((x) => x.n);
+  $('strip').innerHTML = list.map((x) => `<button type="button" class="k-${esc(x.kind)} ${x.d ? 'dng' : ''}" style="--w:${x.n}" data-vid="${esc(x.id)}" title="${esc(`${x.title}: ${plural(x.n, 'control')}`)}">${esc(x.title)}</button>`).join('');
 }
+$('strip').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-vid]'); if (!b) return;
+  const card = [...$('tree').children].find((d) => d.dataset.vid === b.dataset.vid); if (!card) return;
+  card.open = true; scrollTo(card, 'center');
+  card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash');
+});
 
-// ---- Enrich with AI (POST /api/enrich adds intent keywords, descriptions and example tasks; CONTRACT §7) ----
-const enrichBar = $('enrich-bar');
-
-async function enrich(force = false) {
-  if (!manifest?.views?.length) { setStatus('enrich-status', 'Enrichment needs a v2 manifest with views (use the crawler or explorer).', true); return false; }
-  $('enrich-now').disabled = true; busy('enrich-now', true);
-  vz('phase', 'enrich');
-  setStatus('enrich-status', 'Enriching with AI… (about 10 seconds)');
-  try {
-    const r = await fetch(`${API}/api/enrich${force ? '?force=1' : ''}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(manifest) });
-    const data = await r.json();
-    if (!r.ok) throw new Error(data.error);
-    manifest = data;
-    const n = manifest.views.filter((v) => v.keywords?.length).length;
-    setStatus('enrich-status', `Enriched ${n} of ${manifest.views.length} views.`);
-    renderTree();
-    return true;
-  } catch (e) {
-    setStatus('enrich-status', `Enrich failed (you can still save): ${e.message}`, true);
-    return false;
-  } finally { $('enrich-now').disabled = false; busy('enrich-now', false); }
+// Find + "asks first" filter, applied to the rendered board.
+let onlyAsk = false;
+function applyFilter() {
+  const q = $('map-q').value.trim().toLowerCase();
+  const active = !!q || onlyAsk;
+  const re = q ? new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig') : null;
+  let any = false;
+  for (const c of $('tree').querySelectorAll('.ctl')) {
+    const ok = (!q || c.dataset.t.includes(q) || c.closest('details').dataset.t.includes(q)) && (!onlyAsk || c.classList.contains('danger'));
+    c.hidden = !ok;
+    const s = c.querySelector('[data-label]');
+    s.innerHTML = re && c.dataset.t.includes(q) ? esc(s.dataset.label).replace(re, (m) => `<mark>${m}</mark>`) : esc(s.dataset.label);
+  }
+  const walk = (d) => {
+    let vis = [...d.querySelectorAll(':scope > .vbody > .ctl')].some((c) => !c.hidden);
+    for (const ch of d.querySelectorAll(':scope > .vbody > details')) vis = walk(ch) || vis;
+    d.hidden = active && !vis;
+    if (active) d.open = vis; else d.open = d.hasAttribute('data-open');
+    return vis;
+  };
+  for (const d of $('tree').children) any = walk(d) || any;
+  $('map-none').hidden = !active || any;
+  $('strip').hidden = active;
 }
-const needsEnrich = () => !!manifest?.views?.length && !manifest.enrichedAt;
-async function autoEnrich() {
-  enrichBar.hidden = false;
-  if ($('enrich-on').checked && needsEnrich()) await enrich();
-}
-$('enrich-now').addEventListener('click', () => enrich(true));
+$('map-q').addEventListener('input', applyFilter);
+$('only-ask').addEventListener('click', () => { onlyAsk = !onlyAsk; $('only-ask').setAttribute('aria-pressed', String(onlyAsk)); applyFilter(); });
+$('fold-all').addEventListener('click', () => {
+  const all = [...$('tree').querySelectorAll('details')];
+  const open = !all.every((d) => d.open);
+  for (const d of all) d.open = open;
+  $('fold-all').textContent = open ? 'Collapse all' : 'Expand all';
+});
 
 $('tree').addEventListener('change', (e) => {
   const id = e.target.dataset?.id; if (!id) return;
@@ -215,90 +353,127 @@ $('tree').addEventListener('change', (e) => {
   if (c) { c.danger = e.target.checked || undefined; e.target.closest('.ctl').classList.toggle('danger', e.target.checked); renderKinds(); }
 });
 
-$('ingest').addEventListener('click', async () => {
+function describe(m, pages) {
+  const views = m.views?.length || 0;
+  const n = m.controls.filter(shown).length;
+  const routes = m.routes.length;
+  return `Found ${views ? `${plural(views, 'view')} and ` : ''}${plural(n, 'control')} across ${plural(routes, 'route')}${pages ? ` (${plural(pages, 'page')} fetched)` : ''}.`;
+}
+
+// ---- Enrich with AI (POST /api/enrich adds intent keywords, descriptions and example tasks; CONTRACT §7) ----
+async function enrich(force = false) {
+  if (!manifest?.views?.length) { setStatus('enrich-status', 'Enrichment needs a v2 manifest with views (use the scan or the explorer).', true); return false; }
+  $('enrich-now').disabled = true; busy('enrich-now', true);
+  scan.phase('enrich');
+  setStatus('enrich-status', 'Enriching with AI, about 10 seconds…');
+  try {
+    const r = await fetch(`${API}/api/enrich${force ? '?force=1' : ''}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(manifest) });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error);
+    manifest = data;
+    const n = manifest.views.filter((v) => v.keywords?.length).length;
+    setStatus('enrich-status', `Enriched ${n} of ${manifest.views.length} views with synonyms and example requests.`);
+    $('enrich-status').classList.add('ok');
+    scan.settle('enrich');
+    stageSay(`Done. I mapped ${plural(manifest.views.length, 'view')} and learned how people ask for them.`);
+    renderTree();
+    return true;
+  } catch (e) {
+    setStatus('enrich-status', `Enrich failed, but you can still save: ${e.message}`, true);
+    scan.error(e.message, 'enrich');
+    return false;
+  } finally { $('enrich-now').disabled = false; busy('enrich-now', false); }
+}
+const needsEnrich = () => !!manifest?.views?.length && !manifest.enrichedAt;
+async function autoEnrich() {
+  $('enrich-bar').hidden = false;
+  if ($('enrich-on').checked && needsEnrich()) await enrich();
+}
+$('enrich-now').addEventListener('click', () => enrich(true));
+
+// After a manifest arrives (scan or explorer): reveal it, open the map, then enrich.
+async function gotManifest(m, statusId, msg) {
+  manifest = m;
+  manifestUrl = ''; siteSaved = '';
+  scan.phase('parse');
+  scan.phase('views');
+  scan.reveal(manifest);
+  setStatus(statusId, msg);
+  station('st-scan', 'done');
+  station('st-map', 'active');
+  station('st-install', 'ready');
+  renderTree();
+  updateGenerate();
+  await autoEnrich();
+  $('map-next-row').hidden = false;
+}
+
+async function ingest() {
   const url = $('site-url').value.trim();
-  if (!url) return setStatus('ingest-status', 'Enter a URL first', true);
+  if (!url) {
+    $('url-help').textContent = 'Paste a URL first, like https://your-site.com/';
+    $('url-help').classList.add('err');
+    $('url-form').classList.remove('shake'); void $('url-form').offsetWidth; $('url-form').classList.add('shake');
+    return $('site-url').focus();
+  }
   $('ingest').disabled = true; busy('ingest', true);
+  station('st-scan', 'active');
+  scrollTo($('st-scan'));
   setStatus('ingest-status', 'Scanning…');
-  vz('start', url);
-  vz('phase', 'fetch');
+  scan.start(url);
+  scan.phase('fetch');
   try {
     const r = await fetch(`${API}/api/crawl?url=${encodeURIComponent(url)}`);
     const data = await r.json();
     if (!r.ok) throw new Error(data.error);
-    manifest = data.manifest;
-    vz('phase', 'parse');
-    vz('phase', 'views');
-    vz('reveal', manifest);
-    setStatus('ingest-status', describe(manifest, data.pages));
-    renderTree();
-    refreshProgress();
-    await autoEnrich();
+    await gotManifest(data.manifest, 'ingest-status', describe(data.manifest, data.pages));
   } catch (e) {
-    setStatus('ingest-status', `Scan failed: ${e.message}`, true);
-    vz('error', e.message);
+    setStatus('ingest-status', `Scan failed: ${e.message}. Check the URL is public and starts with https://, or explore it in the browser instead.`, true);
+    scan.error(e.message);
+    station('st-scan', manifest ? 'done' : 'ready');
   } finally { $('ingest').disabled = false; busy('ingest', false); }
-});
-
-// ---- Ingest mode toggle + browser explorer ----
-function setMode(mode) {
-  $('mode-crawl').hidden = mode !== 'crawl';
-  $('mode-explore').hidden = mode !== 'explore';
-  $('tab-crawl').classList.toggle('on', mode === 'crawl');
-  $('tab-explore').classList.toggle('on', mode === 'explore');
-  $('tab-crawl').setAttribute('aria-pressed', String(mode === 'crawl'));
-  $('tab-explore').setAttribute('aria-pressed', String(mode === 'explore'));
-  $('modes').dataset.on = mode;
 }
-$('tab-crawl').addEventListener('click', () => setMode('crawl'));
-$('tab-explore').addEventListener('click', () => setMode('explore'));
+$('url-form').addEventListener('submit', (e) => { e.preventDefault(); ingest(); });
 
-const originOf = (raw) => { try { const u = new URL(String(raw).trim()); return /^https?:$/.test(u.protocol) ? u.origin : ''; } catch { return ''; } };
-
+// ---- Explore in browser ----
 function exploreUrl() {
   const raw = $('explore-url').value.trim();
   let u;
   try { u = new URL(raw); } catch { return ''; }
   const sep = u.search || raw.includes('?') ? '&' : '?';
-  // Keep any #hash after the query.
   return u.hash ? raw.replace(u.hash, '') + sep + 'pxo-explore' + u.hash : raw + sep + 'pxo-explore';
 }
 $('explore-open').addEventListener('click', () => {
   const u = exploreUrl();
-  if (!u) return setStatus('explore-status', 'Enter a valid site URL first (including https://).', true);
+  if (!u) return setStatus('explore-status', 'Enter a valid site URL first, including https://.', true);
   window.open(u, '_blank');
-  setStatus('explore-status', 'Opened. Wait for the dock to say "Site map updated" (about a minute). It is saved as the live site map for that origin; press Load site map to review it.');
+  setStatus('explore-status', 'Opened. Wait for the dock to say "Site map updated" (about a minute). It is saved as the live site map for that origin. Then choose Load site map to review it.');
 });
 $('explore-load').addEventListener('click', async () => {
   const typed = $('explore-manifest').value.trim();
   const origin = originOf($('explore-url').value);
   const u = typed || (origin && `${API}/api/manifest?site=${encodeURIComponent(origin)}`);
-  if (!u) return setStatus('explore-status', 'Enter the site URL above (or a manifest URL).', true);
+  if (!u) return setStatus('explore-status', 'Enter the site URL above, or a manifest URL.', true);
   $('explore-load').disabled = true; busy('explore-load', true);
   setStatus('explore-status', 'Loading…');
-  vz('start', origin || u);
-  vz('phase', 'fetch');
+  station('st-scan', 'active');
+  scan.start(origin || u);
+  scan.phase('fetch');
   try {
     const r = await fetch(u);
     if (r.status === 404 && !typed) throw new Error('no site map yet. Run the explorer first');
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const m = await r.json();
     if (!m || !Array.isArray(m.controls) || !Array.isArray(m.routes)) throw new Error('not a manifest');
-    manifest = m;
-    vz('phase', 'parse');
-    vz('phase', 'views');
-    vz('reveal', manifest);
-    setStatus('explore-status', describe(manifest));
-    renderTree();
-    refreshProgress();
-    await autoEnrich();
+    await gotManifest(m, 'explore-status', describe(m));
   } catch (e) {
-    setStatus('explore-status', `Could not load manifest: ${e.message}`, true);
-    vz('error', e.message);
+    setStatus('explore-status', `Could not load the site map: ${e.message}`, true);
+    scan.error(e.message);
+    station('st-scan', manifest ? 'done' : 'ready');
   } finally { $('explore-load').disabled = false; busy('explore-load', false); }
 });
-$('site-url').addEventListener('input', () => { $('check-url').value = $('site-url').value; if (!$('explore-url').value) $('explore-url').placeholder = $('site-url').value; });
 
+// ---- Snippet ----
 function snippet() {
   const attrs = [
     `src="${API}/sdk/operator.js"`,
@@ -310,21 +485,27 @@ function snippet() {
   ].filter(Boolean);
   return `<script ${attrs.join('\n        ')}></script>`;
 }
-
+// Syntax colouring that keeps textContent identical to the raw snippet.
+const hl = (s) => esc(s).replace(/(&lt;\/?script)|(&gt;)|([\w-]+)=&quot;(.*?)&quot;/g, (m, tag, gt, a, v) => tag || gt ? `<span class="t">${tag || gt}</span>` : `<span class="a">${a}</span>=<span class="v">&quot;${v}&quot;</span>`);
+function renderSnippet() { $('snippet').innerHTML = hl(snippet()); }
 function showSnippet() {
-  $('snippet').textContent = snippet();
+  renderSnippet();
   $('snippet').hidden = false;
   $('snippet-empty').hidden = true;
   $('copy').disabled = false;
-  refreshProgress();
+  station('st-install', 'done');
+  if (manifest) station('st-map', 'done');
+}
+function updateGenerate() {
+  $('generate').querySelector('.lbl-t').textContent = manifest ? 'Save site map and get snippet' : 'Get a snippet without a site map';
 }
 
-$('generate').addEventListener('click', async () => {
+async function generate() {
   // Zero-config: with no manifest the snippet still works (the SDK scans the page); saving one just makes it richer.
   if (!manifest) {
     manifestUrl = '';
     showSnippet(); $('open-demo').disabled = true;
-    return setStatus('gen-status', 'No site map yet: the snippet will scan each page live. Scan or explore a site (step 3) for a fuller map.');
+    return setStatus('gen-status', 'No site map yet, so the snippet will scan each page live. Scan your site first for a fuller map.');
   }
   const raw = $('action-map').value.trim();
   let m = structuredClone(manifest);
@@ -337,15 +518,16 @@ $('generate').addEventListener('click', async () => {
         if (m.views?.length && !merged.view) merged.view = (m.views.find((v) => v.kind === 'page' && v.route === merged.route) || m.views[0]).id;
         if (i >= 0) m.controls[i] = merged; else m.controls.unshift(merged);
       }
-    } catch (e) { return setStatus('gen-status', `Action map is not valid JSON: ${e.message}`, true); }
+    } catch (e) { return setStatus('gen-status', `The action map is not valid JSON: ${e.message}`, true); }
   }
   $('generate').disabled = true; busy('generate', true);
+  station('st-install', 'active');
   try {
     if ($('enrich-on').checked && needsEnrich()) { // enrich before saving, folding in any action-map edits
       const keep = manifest; manifest = m;
       if (!(await enrich())) manifest = keep; else m = manifest;
     }
-    vz('phase', 'save');
+    scan.phase('save');
     const r = await fetch(`${API}/api/manifest`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(m) });
     const data = await r.json();
     if (!r.ok) throw new Error(data.error);
@@ -354,20 +536,24 @@ $('generate').addEventListener('click', async () => {
     if (!siteSaved) $('pin').checked = true; // no http(s) origin to key on: only a pinned manifest can work
     showSnippet();
     $('open-demo').disabled = false;
-    vz('done', vizStats(m));
-    setStatus('gen-status', siteSaved ? `Saved as the live site map for ${siteSaved} (${JSON.stringify(m).length.toLocaleString()} bytes).` : `Manifest saved (${JSON.stringify(m).length.toLocaleString()} bytes), but its site is not an http(s) URL, so it can only be pinned.`);
+    scan.done(m);
+    setStatus('gen-status', siteSaved ? `Saved as the live site map for ${siteSaved} (${JSON.stringify(m).length.toLocaleString()} bytes). Paste the snippet and you're done.` : `Site map saved (${JSON.stringify(m).length.toLocaleString()} bytes), but its site is not an http(s) URL, so it is pinned in the snippet.`);
+    $('gen-status').classList.add('ok');
   } catch (e) {
     setStatus('gen-status', `Save failed: ${e.message}`, true);
-    vz('error', e.message);
+    scan.error(e.message, 'save');
+    station('st-install', 'ready');
   } finally { $('generate').disabled = false; busy('generate', false); }
-});
+}
+$('generate').addEventListener('click', generate);
+$('map-next').addEventListener('click', () => { scrollTo($('st-install')); generate(); });
 
-$('pin').addEventListener('change', () => { if (!$('snippet').hidden) $('snippet').textContent = snippet(); });
+$('pin').addEventListener('change', () => { if (!$('snippet').hidden) renderSnippet(); });
 
 $('check').addEventListener('click', async () => {
   const origin = originOf($('check-url').value);
-  if (!origin) return setStatus('check-status', 'Enter your site URL (including https://).', true);
-  $('check').disabled = true; busy('check', true); $('check-status').classList.remove('ok');
+  if (!origin) return setStatus('check-status', 'Enter your site URL, including https://.', true);
+  $('check').disabled = true; busy('check', true);
   setStatus('check-status', 'Checking…');
   try {
     const r = await fetch(`${API}/api/manifest?site=${encodeURIComponent(origin)}`, { cache: 'no-store' });
@@ -375,12 +561,25 @@ $('check').addEventListener('click', async () => {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const m = await r.json();
     const when = r.headers.get('X-Pxo-Updated');
+    setStatus('check-status', `Live site map for ${origin}: ${m.views?.length ?? 0} views, ${m.controls.filter(shown).length} controls${when ? `, updated ${new Date(when).toLocaleString()}` : ''}${m.generatedBy ? ` (${m.generatedBy})` : ''}. The snippet will use it.`);
     $('check-status').classList.add('ok');
-    setStatus('check-status', `Live site map for ${origin}: ${m.views?.length ?? 0} views, ${m.controls.filter((c) => c.role !== 'link').length} controls${when ? `, updated ${new Date(when).toLocaleString()}` : ''}${m.generatedBy ? ` (${m.generatedBy})` : ''}. The snippet will use it.`);
   } catch (e) { setStatus('check-status', `Check failed: ${e.message}`, true); }
   finally { $('check').disabled = false; busy('check', false); }
 });
 
+function confetti(el) {
+  if (reduced()) return;
+  const r = el.getBoundingClientRect();
+  const colors = ['#ffc83d', '#0fa36b', '#3a6bff', '#f2492a', '#8a5cf6'];
+  for (let i = 0; i < 18; i++) {
+    const p = document.createElement('i');
+    p.className = 'confetti';
+    const a = (Math.PI * 2 * i) / 18 + Math.random() * 0.4, d = 50 + Math.random() * 60;
+    p.style.cssText = `left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;background:${colors[i % colors.length]};--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d - 20}px;--rot:${Math.random() * 360}deg`;
+    document.body.append(p);
+    setTimeout(() => p.remove(), 900);
+  }
+}
 let copyTimer;
 $('copy').addEventListener('click', async () => {
   const text = $('snippet').textContent;
@@ -392,6 +591,7 @@ $('copy').addEventListener('click', async () => {
     sel.removeAllRanges();
   }
   $('copy').classList.add('copied'); $('copy').querySelector('.lbl-t').textContent = 'Copied';
+  confetti($('copy'));
   clearTimeout(copyTimer);
   copyTimer = setTimeout(() => { $('copy').classList.remove('copied'); $('copy').querySelector('.lbl-t').textContent = 'Copy'; }, 1800);
 });
@@ -404,51 +604,126 @@ $('open-demo').addEventListener('click', () => {
   window.open(`/demo/?${q}`, '_blank');
 });
 
-// ---- Stepper: one focused step at a time, free navigation through the progress bar ----
-const STEPS = 5;
-let cur = 0;
-const visited = new Set([0]);
-const stepDone = (i) => (i === 2 ? !!manifest : i === 4 ? !$('snippet').hidden : visited.has(i) && i !== cur);
-function nextLabel() {
+// ---- Hero mini demo: a fake cursor, a spotlight and a speech bubble operate a sample site ----
+const mini = $('mini');
+const M = { app: $('m-app'), spot: $('m-spot'), cur: $('m-cursor'), say: $('m-say'), yn: $('m-yn'), bubble: $('m-bubble'), face: mini.querySelector('.mb-face') };
+let run = 0;
+const q = (s) => mini.querySelector(s);
+function rel(el) {
+  const a = mini.getBoundingClientRect(), b = el.getBoundingClientRect();
+  return { x: b.left - a.left, y: b.top - a.top, w: b.width, h: b.height };
 }
-function refreshProgress() {
-  nextLabel();
-  document.querySelectorAll('.seg-step').forEach((b, i) => {
-    b.classList.toggle('on', i === cur);
-    b.classList.toggle('done', i !== cur && stepDone(i));
-    b.setAttribute('aria-selected', String(i === cur));
-    b.tabIndex = i === cur ? 0 : -1;
-  });
+function say(t) {
+  M.say.textContent = t;
+  M.bubble.classList.remove('pop'); void M.bubble.offsetWidth; M.bubble.classList.add('pop');
+  M.face.classList.remove('talk'); void M.face.offsetWidth; M.face.classList.add('talk');
 }
-function go(i, user = true) {
-  cur = Math.max(0, Math.min(STEPS - 1, i));
-  visited.add(cur);
-  for (let n = 0; n < STEPS; n++) $(`p-${n}`).hidden = n !== cur;
-  $('back').hidden = cur === 0;
-  $('next').hidden = cur === STEPS - 1;
-  $('count').textContent = `Step ${cur + 1} of ${STEPS}`;
-  refreshProgress();
-  if (user) {
-    const top = $('sheet').getBoundingClientRect().top;
-    if (top < 56 || top > innerHeight * 0.5) $('sheet').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-  }
+function spot(el, danger = false) {
+  if (!el) { M.spot.classList.remove('on'); return; }
+  const r = rel(el), p = 5;
+  Object.assign(M.spot.style, { left: `${r.x - p}px`, top: `${r.y - p}px`, width: `${r.w + p * 2}px`, height: `${r.h + p * 2}px` });
+  M.spot.classList.toggle('danger', danger);
+  M.spot.classList.add('on');
 }
-document.querySelectorAll('.seg-step').forEach((b) => {
-  b.addEventListener('click', () => go(+b.dataset.i));
-  b.addEventListener('keydown', (e) => {
-    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return;
-    e.preventDefault(); go(cur + d, false); $(`t-${cur}`).focus();
-  });
-});
-$('next').addEventListener('click', () => go(cur + 1));
-$('back').addEventListener('click', () => go(cur - 1));
-$('action-map').addEventListener('input', () => { if (cur === 3) go(3, false); });
+async function pointAt(el, id) {
+  const r = rel(el);
+  M.cur.classList.add('on');
+  M.cur.style.transform = `translate(${r.x + Math.min(r.w * 0.7, r.w - 10)}px, ${r.y + r.h * 0.55}px)`;
+  look(mini.getBoundingClientRect().left + r.x, mini.getBoundingClientRect().top + r.y);
+  await wait(reduced() ? 60 : 720, id);
+}
+async function tap(el, id) {
+  const r = rel(el);
+  M.cur.classList.remove('click'); void M.cur.offsetWidth; M.cur.classList.add('click');
+  const rip = document.createElement('span'); rip.className = 'm-ripple';
+  rip.style.left = `${r.x + Math.min(r.w * 0.7, r.w - 10)}px`; rip.style.top = `${r.y + r.h * 0.55}px`;
+  mini.append(rip); setTimeout(() => rip.remove(), 600);
+  await wait(220, id);
+}
+function wait(ms, id) { return sleep(ms).then(() => { if (id !== run) throw new Error('cancelled'); }); }
+function pane(name) {
+  mini.querySelectorAll('.m-nav').forEach((n) => n.classList.toggle('on', n.dataset.pane === name));
+  mini.querySelectorAll('.m-pane').forEach((n) => n.classList.toggle('on', n.dataset.pane === name));
+}
+function resetMini() { pane('profile'); spot(null); $('m-pop').classList.remove('on'); M.yn.hidden = true; }
 
+const SCENES = {
+  async dark(id) {
+    const dark = M.app.classList.contains('dark');
+    say(`${dark ? 'Light' : 'Dark'} mode lives under Appearance. Opening it.`);
+    const nav = q('.m-nav[data-pane="appearance"]');
+    await pointAt(nav, id); spot(nav); await tap(nav, id); pane('appearance'); await wait(350, id);
+    const sw = $('m-dark'); sw.classList.toggle('on', dark);
+    await pointAt(sw, id); spot(sw.parentElement); await tap(sw, id);
+    sw.classList.toggle('on', !dark); M.app.classList.toggle('dark', !dark);
+    say(`Done. ${dark ? 'Light' : 'Dark'} mode is on.`);
+  },
+  async blocked(id) {
+    say('Blocked accounts are in Privacy. Let me look.');
+    const nav = q('.m-nav[data-pane="privacy"]');
+    await pointAt(nav, id); spot(nav); await tap(nav, id); pane('privacy'); await wait(350, id);
+    const row = $('m-blocked');
+    await pointAt(row, id); spot(row); await tap(row, id);
+    $('m-pop').classList.add('on'); await wait(300, id); spot($('m-pop'));
+    say("You've blocked 3 accounts: @spamking, @not_a_bot and @mark.r.");
+  },
+  async bigger(id) {
+    say('Text size is under Appearance.');
+    const nav = q('.m-nav[data-pane="appearance"]');
+    await pointAt(nav, id); spot(nav); await tap(nav, id); pane('appearance'); await wait(350, id);
+    const seg = q('.m-seg'), L = seg.children[2];
+    await pointAt(L, id); spot(seg); await tap(L, id);
+    [...seg.children].forEach((c) => c.classList.toggle('on', c === L));
+    say('Text is now large. Say “smaller” any time to undo it.');
+  },
+  async cancel(id) {
+    say('Your plan is in Billing.');
+    const nav = q('.m-nav[data-pane="billing"]');
+    await pointAt(nav, id); spot(nav); await tap(nav, id); pane('billing'); await wait(350, id);
+    const btn = $('m-cancel');
+    await pointAt(btn, id); spot(btn, true);
+    say('Cancelling ends your Pro plan on 3 Dec. Should I go ahead?');
+    M.yn.hidden = false;
+  },
+};
+async function play(name) {
+  const id = ++run;
+  document.querySelectorAll('.cmd').forEach((b) => b.classList.toggle('on', b.dataset.cmd === name));
+  resetMini();
+  try { await SCENES[name](id); } catch {}
+  if (id === run) document.querySelectorAll('.cmd').forEach((b) => b.classList.remove('on'));
+}
+M.yn.addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const id = ++run;
+  M.yn.hidden = true;
+  if (b.dataset.yn === 'yes') {
+    try { await tap($('m-cancel'), id); } catch { return; }
+    spot(null);
+    say("Okay, it's cancelled. This is only a demo, so your real plan is safe.");
+  } else { spot(null); say('Kept. Nothing changed.'); }
+});
+let userTouched = false;
+document.querySelectorAll('.cmd').forEach((b) => b.addEventListener('click', () => { userTouched = true; play(b.dataset.cmd); }));
+$('ask-form').addEventListener('submit', (e) => {
+  e.preventDefault(); userTouched = true;
+  const t = $('ask').value.toLowerCase().trim(); if (!t) return $('ask').focus();
+  $('ask').value = '';
+  const name = /dark|light|night|theme/.test(t) ? 'dark' : /block/.test(t) ? 'blocked' : /cancel|plan|billing|subscri|unsubscri/.test(t) ? 'cancel' : /big|large|size|text|font|read/.test(t) ? 'bigger' : '';
+  if (name) return play(name);
+  ++run; resetMini();
+  say('In this demo I only know a few tricks. Try dark mode, blocked accounts, text size or your plan. On your site I learn all of it.');
+});
+$('ask').addEventListener('input', () => { M.face.classList.remove('talk'); void M.face.offsetWidth; M.face.classList.add('talk'); });
+
+// ---- Init ----
 $('site-url').value = `${location.origin}/demo/`;
 $('explore-url').value = `${location.origin}/demo/`;
 $('check-url').value = `${location.origin}/demo/`;
-setMode('crawl');
+moodFromUrl();
 getViz(); // mount the scan animation (if present) so it can show its idle state
-go(0, false);
+updateGenerate();
 loadCatalog();
 loadVoices();
+// One orchestrated moment: the demo plays itself once unless the visitor gets there first.
+if (!reduced()) setTimeout(() => { if (!userTouched) play('dark'); }, 1600);
