@@ -156,7 +156,7 @@ async function boot() {
   ui.startOverlay.querySelector('button')!.addEventListener('click', start);
   ui.input.addEventListener('focus', () => { if (!started) start(); });
 
-  (window as any).PerxonaOperator = { tools, say: tts.say, send: userSaid, state, dom: { ...dom, resolve, search, reveal }, presenter, start };
+  (window as any).PerxonaOperator = { tools, say: tts.say, send: userSaid, state, dom: { ...dom, resolve, search, reveal }, presenter, start, noteUserYes /* e2e debug */ };
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

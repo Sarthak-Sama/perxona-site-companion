@@ -13,11 +13,13 @@ function score(query: string, hay: string): number {
   const nq = norm(query), nh = norm(hay);
   if (nh === nq) return 10;
   let s = nh.includes(nq) ? 4 : 0;
+  let hits = 0;
   for (const t of q) {
-    if (h.includes(t)) s += 2;
-    else if (h.some((x) => x.startsWith(t) || t.startsWith(x)) && t.length > 2) s += 1;
+    if (h.includes(t)) { s += 2; hits++; }
+    else if (h.some((x) => x.startsWith(t) || t.startsWith(x)) && t.length > 2) { s += 1; hits += 0.5; }
   }
-  return s / Math.sqrt(h.length);
+  // Covering more of the query beats covering one word of a short label; long labels are only mildly penalised.
+  return (s * (0.4 + hits / q.length)) / Math.pow(h.length, 0.35);
 }
 
 export function controlById(id: string): ManifestControl | undefined {
@@ -74,16 +76,17 @@ export function resolveRegion(target: string): Element | null {
 export function search(query: string): Match[] {
   const out = new Map<string, Match>();
   for (const c of state.manifest.controls) {
-    const s = score(query, `${c.label} ${(c.revealPath ?? []).join(' ')} ${c.route.replace(/[#/]/g, ' ')}`) + score(query, c.label);
+    const s = score(query, `${c.label} ${c.id} ${(c.revealPath ?? []).join(' ')} ${c.route.replace(/[#/]/g, ' ')}`) + score(query, `${c.label} ${c.id}`);
     if (s < 1) continue;
     out.set(c.id, { id: c.id, label: c.label, route: c.route, role: c.role, danger: c.danger || undefined, where: [c.route, ...(c.revealPath ?? [])].join(' > '), score: +s.toFixed(2) });
   }
   const route = currentRoute();
   for (const el of allInteractive()) {
     const label = labelOf(el); if (!label) continue;
-    const s = score(query, label) * 2;
-    if (s < 1) continue;
     const id = idOf(el);
+    const op = el.getAttribute('data-op') ?? ''; // the developer-chosen name is a strong hint too (billing-annual)
+    const s = Math.max(score(query, label), score(query, `${label} ${op}`)) * 2;
+    if (s < 1) continue;
     const prev = out.get(id);
     const vis = isVisible(el);
     const m: Match = { id, label: label.slice(0, 60), route: el.closest('[data-route]')?.getAttribute('data-route') || route, role: roleOf(el), hidden: !vis || undefined, danger: isDanger(el) || undefined, where: prev?.where, score: +(Math.max(prev?.score ?? 0, s) + (vis ? 0.5 : 0)).toFixed(2) };

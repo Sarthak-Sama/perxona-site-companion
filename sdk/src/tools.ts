@@ -30,12 +30,15 @@ function resolveRoute(route: string): string {
   return `#/${r.replace(/^#?\/?/, '')}`;
 }
 
+let chipSeq = 0;
 async function guarded(el: Element, label: string): Promise<string | null> {
   if (!isDanger(el)) return null;
   const key = idOf(el);
   if (hasFreshYes(key)) { consumeYes(); dismissChip(); return null; }
   requestConfirmation(key);
+  const seq = ++chipSeq;
   confirmChip(el, label).then((yes) => {
+    if (seq !== chipSeq) return; // a newer request replaced this chip: don't clobber its pending state
     if (yes) { noteUserYes(); hooks.onChipConfirm(label); } else noteUserNo();
   });
   return out({ status: 'NEEDS_CONFIRMATION', label, message: `"${label}" is destructive. Ask the user to confirm out loud, then call act again with confirmed=true after they say yes.` });

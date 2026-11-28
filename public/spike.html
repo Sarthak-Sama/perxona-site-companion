@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perxona Operator Spike</title>
+<style>
+  :root { --bg:#0e1116; --panel:#171b22; --line:#262c36; --fg:#e6e9ef; --dim:#8a93a3; --ok:#3ecf8e; --bad:#ff6b6b; --run:#f5c451; --accent:#6ea8ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif; }
+  main { max-width:980px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:18px; margin:0 0 4px; }
+  p.sub { color:var(--dim); margin:0 0 16px; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+  button { background:var(--accent); color:#06101f; border:0; border-radius:8px; padding:10px 16px; font:600 14px inherit; cursor:pointer; }
+  button.sec { background:var(--panel); color:var(--fg); border:1px solid var(--line); }
+  button:disabled { opacity:.5; cursor:default; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(420px,1fr)); gap:12px; margin-bottom:16px; }
+  @media (max-width:480px){ .grid { grid-template-columns:1fr; } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .card h2 { font-size:13px; margin:0 0 6px; display:flex; align-items:center; gap:8px; }
+  .badge { font:700 11px ui-monospace,monospace; padding:2px 8px; border-radius:99px; background:#2a303b; color:var(--dim); }
+  .badge.PASS { background:rgba(62,207,142,.15); color:var(--ok); }
+  .badge.FAIL { background:rgba(255,107,107,.15); color:var(--bad); }
+  .badge.RUN { background:rgba(245,196,81,.15); color:var(--run); }
+  .detail { color:var(--dim); white-space:pre-wrap; word-break:break-word; font:12px/1.5 ui-monospace,monospace; min-height:18px; }
+  #stage { height:260px; background:#000; border-radius:8px; margin-bottom:12px; overflow:hidden; position:relative; }
+  sv-presenter { display:block; width:100%; height:100%; }
+  #log { background:#0a0d11; border:1px solid var(--line); border-radius:10px; padding:10px 12px; height:280px; overflow:auto; font:12px/1.5 ui-monospace,monospace; white-space:pre-wrap; word-break:break-word; }
+  #log .t { color:var(--dim); } #log .e { color:var(--bad); } #log .g { color:var(--ok); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Perxona site-operator spike</h1>
+  <p class="sub">Click once: a real gesture is needed for audio and mic. Checks 1, 2+3 and 4 run concurrently.</p>
+  <div class="bar">
+    <button id="run">Run checks</button>
+    <button id="ptts" class="sec" disabled>Try Perxona TTS</button>
+  </div>
+  <div id="stage"></div>
+  <div class="grid">
+    <div class="card"><h2>1. Perxona avatar <span class="badge" id="b1">IDLE</span></h2><div class="detail" id="d1">preloading engine…</div></div>
+    <div class="card"><h2>2. ElevenLabs agent + client tool <span class="badge" id="b2">IDLE</span></h2><div class="detail" id="d2"></div></div>
+    <div class="card"><h2>3. Prompt override size <span class="badge" id="b3">IDLE</span></h2><div class="detail" id="d3"></div></div>
+    <div class="card"><h2>4. Web Speech STT <span class="badge" id="b4">IDLE</span></h2><div class="detail" id="d4"></div></div>
+  </div>
+  <div id="log"></div>
+</main>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const logEl = $('log');
+const t0 = performance.now();
+let sendT = null;
+const stamp = () => sendT == null ? `+${Math.round(performance.now() - t0)}ms` : `+${Math.round(performance.now() - sendT)}ms(send)`;
+function log(msg, cls = '') {
+  const d = document.createElement('div');
+  d.innerHTML = `<span class="t">${stamp()}</span> <span class="${cls}"></span>`;
+  d.lastChild.textContent = msg;
+  logEl.append(d); logEl.scrollTop = logEl.scrollHeight;
+  console.log(msg);
+}
+function setS(n, status, detail) {
+  const b = $('b' + n); b.textContent = status; b.className = 'badge ' + (status === 'RUNNING' ? 'RUN' : status);
+  if (detail != null) $('d' + n).textContent = detail;
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`timeout ${ms}ms: ${what}`)), ms))]);
+
+/* ---------------- Check 1: Perxona ---------------- */
+let cfg = null, presenter = null, preloadErr = null;
+let statusWaiters = [];
+let lastStatus = null;
+const preload = (async () => {
+  const r = await fetch('/api/config');
+  if (!r.ok) throw new Error(`/api/config ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  cfg = await r.json();
+  const u = new URL(cfg.presenterUrl);
+  if (u.hostname !== 'cdn.perxona.ai') throw new Error('presenter host not allowed: ' + u.hostname);
+  await new Promise((res, rej) => {
+    const s = Object.assign(document.createElement('script'), { type: 'module', src: cfg.presenterUrl });
+    s.onload = res; s.onerror = () => rej(new Error('presenter script failed to load'));
+    document.head.append(s);
+  });
+  await customElements.whenDefined('sv-presenter');
+  presenter = document.createElement('sv-presenter');
+  presenter.addEventListener('PRESENTER_STATUS', (e) => {
+    lastStatus = e.detail; log(`[presenter] status=${e.detail?.status} ${e.detail?.message ?? ''}`);
+    statusWaiters.forEach((f) => f(e.detail));
+  });
+  presenter.addEventListener('CONNECT_KEY_REJECTED', () => { lastStatus = { status: 'Failed', message: 'CONNECT_KEY_REJECTED (check domain allowlist)' }; log('[presenter] CONNECT_KEY_REJECTED', 'e'); statusWaiters.forEach((f) => f(lastStatus)); });
+  presenter.addEventListener('PERFORMANCE_STATE', (e) => log(`[presenter] performance=${e.detail?.state}`));
+  $('stage').append(presenter);
+  log(`preload ok: engine ${u.host}, avatar=${cfg.avatarId || '-'} scene=${cfg.sceneId || '-'} voice=${cfg.perxonaVoiceId || '-'} motions=${(cfg.motions || []).length}`, 'g');
+  $('d1').textContent = 'engine preloaded; waiting for click';
+})();
+preload.catch((e) => { preloadErr = e; log('preload failed: ' + e.message, 'e'); $('d1').textContent = 'preload failed: ' + e.message; });
+
+async function check1() {
+  setS(1, 'RUNNING', '');
+  try {
+    // FIRST await in the gesture: resume audio (element must already exist from preload).
+    if (!presenter) { log('presenter not preloaded yet; gesture may be lost', 'e'); await preload; }
+    await presenter.resumeAudioPlayback();
+    log('resumeAudioPlayback ok');
+    const ready = new Promise((res, rej) => {
+      const f = (d) => { if (d?.status === 'Ready') res(d); else if (d?.status === 'Failed') rej(new Error('Failed: ' + (d.message || 'unknown'))); };
+      statusWaiters.push(f); if (lastStatus) f(lastStatus);
+    });
+    ready.catch(() => {});
+    await presenter.initializeWithConnectKey(cfg.perxonaPubKey, { avatarId: cfg.avatarId || undefined, sceneId: cfg.sceneId || undefined, voiceId: cfg.perxonaVoiceId || undefined });
+    log('initializeWithConnectKey returned');
+    await withTimeout(ready, 30000, 'PRESENTER_STATUS Ready');
+    $('ptts').disabled = false;
+    setS(1, 'RUNNING', 'Ready. Fetching TTS…');
+    const text = "Hi, I'm your site operator.";
+    const tr = await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+    if (!tr.ok) throw new Error(`/api/tts ${tr.status}: ${(await tr.text()).slice(0, 200)}`);
+    const buf = await tr.arrayBuffer();
+    log(`tts bytes=${buf.byteLength}`);
+    const m = (cfg.motions || [])[0];
+    const line = text + (m ? ` [MOTION ${m.id}:1]` : '');
+    log('presentWithAudio: ' + line);
+    const res = await presenter.presentWithAudio(buf, line);
+    log('presentWithAudio result: ' + JSON.stringify(res));
+    if (!res?.success) throw new Error(`presentWithAudio success=false code=${res?.code} ${res?.message ?? ''}`);
+    setS(1, 'PASS', `Ready; presentWithAudio success code=${res.code}; tts ${buf.byteLength}B; motion=${m ? m.id : 'none'}`);
+  } catch (e) {
+    log('check1 FAIL: ' + e.message, 'e');
+    setS(1, 'FAIL', e.message);
+  }
+}
+$('ptts').onclick = async () => {
+  try {
+    await presenter.resumeAudioPlayback();
+    const r = await presenter.present("Hi, I'm your site operator.");
+    log('present(text) result: ' + JSON.stringify(r));
+    $('d1').textContent += `\npresent(): success=${r?.success} code=${r?.code} ${r?.message ?? ''}`;
+  } catch (e) { log('present failed: ' + e.message, 'e'); $('d1').textContent += '\npresent() threw: ' + e.message; }
+};
+
+/* ---------------- Check 2 + 3: agent ---------------- */
+const BASE_PROMPT = "You are a test agent. When asked, call the find tool with the user's query, then reply with one short sentence naming the label you found.";
+const filler = Array.from({ length: 120 }, (_, i) => `ctl-${i + 1} | Label ${i + 1} | #/route${i % 7} > Tab ${i % 4}`).join('\n');
+const PROMPT = BASE_PROMPT + '\n\nPage manifest (reference only, ignore unless asked):\n' + filler;
+
+async function check23() {
+  setS(2, 'RUNNING', ''); setS(3, 'RUNNING', `prompt length ${PROMPT.length} chars (~${(PROMPT.length / 1024).toFixed(1)} KB)`);
+  let conv = null, connected = false;
+  let findCalled = false, aiMsg = null;
+  try {
+    const r = await fetch('/api/agent-session');
+    if (!r.ok) throw new Error(`/api/agent-session ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    const { signedUrl } = await r.json();
+    if (!signedUrl) throw new Error('no signedUrl');
+    log('signedUrl ok; starting session');
+    const done = new Promise((resolve) => { window.__agentDone = resolve; });
+    const maybeDone = () => { if (findCalled && aiMsg) window.__agentDone(); };
+    const early = new Promise((_, rej) => { window.__agentFail = rej; }); early.catch(() => {});
+    const tStart = performance.now();
+    const { Conversation } = await import('https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.38.0/+esm');
+    conv = await Conversation.startSession({
+      signedUrl,
+      textOnly: true,
+      overrides: { agent: { prompt: { prompt: PROMPT }, firstMessage: '', language: 'en' }, conversation: { textOnly: true } },
+      clientTools: {
+        get_page: async () => { log('TOOL get_page called'); return JSON.stringify({ route: '#/spike', title: 'Spike', elements: [{ id: 'x', label: 'Magic button' }] }); },
+        find: async (p) => { findCalled = true; log('TOOL find called ' + JSON.stringify(p)); maybeDone(); return JSON.stringify({ matches: [{ id: 'x', label: 'Magic button', query: p?.query }] }); },
+      },
+      onMessage: (m) => { log(`msg [${m.source}] ${m.message}`); if (m.source === 'ai' && m.message?.trim()) { aiMsg = m.message; maybeDone(); } },
+      onStatusChange: (s) => log('agent status: ' + (s?.status ?? JSON.stringify(s))),
+      onError: (msg, ctx) => { log('agent onError: ' + msg + ' ' + (ctx ? JSON.stringify(ctx) : ''), 'e'); if (!connected) window.__agentFail(new Error('onError: ' + msg)); },
+      onDisconnect: (d) => { log('agent onDisconnect ' + JSON.stringify(d ?? null)); if (!(findCalled && aiMsg)) window.__agentFail(new Error('disconnected before result: ' + JSON.stringify(d ?? null))); },
+    });
+    connected = true;
+    log(`session connected in ${Math.round(performance.now() - tStart)}ms`, 'g');
+    setS(3, 'PASS', `session connected with ${PROMPT.length}-char prompt override (~${(PROMPT.length / 1024).toFixed(1)} KB), no error`);
+    sendT = performance.now();
+    log('sendUserMessage("Find the magic button")');
+    conv.sendUserMessage('Find the magic button');
+    await withTimeout(Promise.race([done, early]), 25000, 'find tool + ai message');
+    setS(2, 'PASS', `find tool invoked; ai replied: "${aiMsg}"`);
+  } catch (e) {
+    log('check2/3 FAIL: ' + e.message, 'e');
+    if (!connected) setS(3, 'FAIL', `${e.message} (prompt ${PROMPT.length} chars)`);
+    setS(2, 'FAIL', `${e.message}\nfind called: ${findCalled}; ai message: ${aiMsg ? JSON.stringify(aiMsg) : 'none'}`);
+  } finally {
+    try { await conv?.endSession(); } catch {}
+  }
+}
+
+/* ---------------- Check 4: STT ---------------- */
+function check4() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { setS(4, 'FAIL', 'webkitSpeechRecognition not available in this browser'); return Promise.resolve(); }
+  setS(4, 'RUNNING', 'Say something…');
+  return new Promise((resolve) => {
+    const rec = new SR();
+    rec.interimResults = true; rec.continuous = true; rec.lang = 'en-US';
+    let finished = false;
+    const finish = (st, d) => { if (finished) return; finished = true; clearTimeout(to); try { rec.stop(); } catch {} setS(4, st, d); log('STT ' + st + ': ' + d, st === 'PASS' ? 'g' : 'e'); resolve(); };
+    const to = setTimeout(() => finish('FAIL', 'timeout 15s: no final transcript'), 15000);
+    rec.onresult = (e) => {
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i], txt = r[0].transcript;
+        if (r.isFinal) { finish('PASS', `final: "${txt}" (confidence ${(r[0].confidence ?? 0).toFixed(2)})`); return; }
+        $('d4').textContent = 'Say something…\ninterim: ' + txt;
+      }
+    };
+    rec.onerror = (e) => { log('STT error: ' + e.error, 'e'); if (e.error !== 'no-speech') finish('FAIL', 'error: ' + e.error); };
+    rec.onend = () => { if (!finished) finish('FAIL', 'recognition ended without final transcript'); };
+    try { rec.start(); log('STT started'); } catch (e) { finish('FAIL', 'start() threw: ' + e.message); }
+  });
+}
+
+/* ---------------- Run ---------------- */
+let ran = false;
+$('run').onclick = () => {
+  if (ran) { location.reload(); return; }
+  ran = true; $('run').textContent = 'Reload to re-run';
+  log('=== run checks ===');
+  // Synchronous parts first so the user gesture is honoured: STT start() and presenter.resumeAudioPlayback().
+  const p4 = check4();
+  const p1 = check1();
+  const p23 = check23();
+  Promise.allSettled([p1, p23, p4]).then(() => log('=== all checks settled ==='));
+};
+</script>
+</body>
+</html>
