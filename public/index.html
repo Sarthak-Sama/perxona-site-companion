@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perxona Site Operator</title>
+<style>
+  :root { --bg:#0c0b1a; --panel:#15132b; --line:#2a2650; --text:#ecebff; --muted:#9a96c8; --accent:#7c5cff; --danger:#ff5c7a; --ok:#39d98a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  header.hero { padding:56px 24px 28px; text-align:center; background:radial-gradient(80% 120% at 50% 0%, #2b2170 0%, transparent 70%); }
+  .hero h1 { font-size:clamp(30px,5vw,48px); margin:0 0 8px; letter-spacing:-.02em; }
+  .hero p { color:var(--muted); margin:0 auto; max-width:620px; }
+  main { max-width:880px; margin:0 auto; padding:16px 16px 80px; display:grid; gap:16px; }
+  section.step { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:18px 20px; }
+  .step h2 { margin:0 0 4px; font-size:17px; display:flex; gap:10px; align-items:center; }
+  .step h2 .n { width:26px; height:26px; border-radius:50%; background:var(--accent); display:grid; place-items:center; font-size:13px; }
+  .step .hint { color:var(--muted); font-size:13px; margin:0 0 12px; }
+  label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
+  input, select, textarea { width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:#0f0e22; color:var(--text); font:inherit; }
+  textarea { min-height:110px; font-family: ui-monospace, Menlo, monospace; font-size:12.5px; }
+  .row { display:flex; gap:10px; align-items:end; flex-wrap:wrap; }
+  .row > * { flex:1; min-width:180px; }
+  .row > button { flex:0 0 auto; }
+  button { padding:10px 16px; border-radius:10px; border:0; background:var(--accent); color:#fff; font:600 14px system-ui,sans-serif; cursor:pointer; }
+  button.ghost { background:#25214a; }
+  button:disabled { opacity:.5; cursor:default; }
+  .status { font-size:13px; color:var(--muted); margin-top:8px; min-height:18px; }
+  .status.err { color:var(--danger); }
+  .tree { max-height:380px; overflow:auto; border:1px solid var(--line); border-radius:10px; margin-top:12px; font-size:13px; }
+  .tree details { border-bottom:1px solid var(--line); }
+  .tree summary { padding:8px 12px; cursor:pointer; font-weight:600; }
+  .tree summary small { color:var(--muted); font-weight:400; }
+  .tree .ctl { display:flex; gap:8px; align-items:center; padding:4px 12px 4px 28px; }
+  .tree .ctl code { color:#b9a8ff; font-size:12px; }
+  .tree .ctl .path { color:var(--muted); font-size:12px; margin-left:auto; text-align:right; }
+  .tree .ctl input { width:auto; }
+  .tree .ctl.danger code { color:var(--danger); }
+  pre.snippet { white-space:pre-wrap; word-break:break-all; background:#0f0e22; border:1px solid var(--line); border-radius:10px; padding:14px; font-size:12.5px; margin:12px 0 0; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:99px; background:#25214a; font-size:12px; color:var(--muted); }
+</style>
+</head>
+<body>
+<header class="hero">
+  <h1>Your site, operated by voice.</h1>
+  <p>One script tag adds a 3D Perxona avatar that finds buried settings, clicks through menus for your visitors, and asks before anything destructive.</p>
+</header>
+<main>
+  <section class="step">
+    <h2><span class="n">1</span> Avatar</h2>
+    <p class="hint">Pick a Perxona catalog avatar and scene (transparent scenes look best floating on a site).</p>
+    <div class="row">
+      <div><label for="avatar">Avatar</label><select id="avatar"><option value="">Default (first in catalog)</option></select></div>
+      <div><label for="scene">Scene</label><select id="scene"><option value="">Default</option></select></div>
+    </div>
+  </section>
+
+  <section class="step">
+    <h2><span class="n">2</span> Voice</h2>
+    <p class="hint">ElevenLabs voice used for the avatar's speech (lip-synced by Perxona).</p>
+    <div class="row">
+      <div><label for="voice">Voice</label><select id="voice"><option value="">Loading voices…</option></select></div>
+      <button id="preview" class="ghost">▶ Preview</button>
+    </div>
+    <div class="status" id="voice-status"></div>
+  </section>
+
+  <section class="step">
+    <h2><span class="n">3</span> Ingest your site</h2>
+    <p class="hint">We crawl the page (and up to 9 same-origin links) and map every control, including ones hidden in tabs, accordions and modals.</p>
+    <div class="row">
+      <div><label for="site-url">Site URL</label><input id="site-url" type="url" placeholder="https://your-app.com/"></div>
+      <button id="ingest">Ingest</button>
+    </div>
+    <div class="status" id="ingest-status"></div>
+    <div class="tree" id="tree" hidden></div>
+  </section>
+
+  <section class="step">
+    <h2><span class="n">4</span> Action map <span class="pill">optional</span></h2>
+    <p class="hint">Recipes for flows ARIA can't express. JSON array of <code>{id, label, route, recipe:[{action, target, value}]}</code>; merged into the manifest.</p>
+    <textarea id="action-map" placeholder='[{"id":"annual-billing","label":"Switch to annual billing","route":"#/billing","danger":true,"recipe":[{"action":"click","target":"change-plan"},{"action":"select","target":"billing-annual"},{"action":"click","target":"billing-confirm"}]}]'></textarea>
+  </section>
+
+  <section class="step">
+    <h2><span class="n">5</span> Install</h2>
+    <p class="hint">Paste this before <code>&lt;/body&gt;</code>. Add your domain to the Perxona publishable key's allowlist.</p>
+    <div class="row"><button id="generate">Generate snippet</button><button id="copy" class="ghost" disabled>Copy</button><button id="open-demo" class="ghost" disabled>Open in demo</button></div>
+    <div class="status" id="gen-status"></div>
+    <pre class="snippet" id="snippet" hidden></pre>
+  </section>
+</main>
+<script src="/builder.js"></script>
+</body>
+</html>

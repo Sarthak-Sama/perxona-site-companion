@@ -1,0 +1,97 @@
+import type { Match, ManifestControl } from '../types';
+import { state, clean } from '../state';
+import { allInteractive, idOf, isVisible, labelOf, roleOf, currentRoute } from './snapshot';
+import { isDanger } from './guard';
+
+const norm = (s: string) => clean(s).toLowerCase().replace(/[^a-z0-9¥$€.\s-]/g, ' ');
+const STOP = new Set(['the', 'a', 'an', 'my', 'to', 'of', 'and', 'or', 'for', 'in', 'on', 'me', 'i', 'please', 'button', 'go', 'open', 'show']);
+const tokens = (s: string) => norm(s).split(/[\s-]+/).filter((t) => t && !STOP.has(t));
+
+function score(query: string, hay: string): number {
+  const q = tokens(query); const h = tokens(hay);
+  if (!q.length || !h.length) return 0;
+  const nq = norm(query), nh = norm(hay);
+  if (nh === nq) return 10;
+  let s = nh.includes(nq) ? 4 : 0;
+  for (const t of q) {
+    if (h.includes(t)) s += 2;
+    else if (h.some((x) => x.startsWith(t) || t.startsWith(x)) && t.length > 2) s += 1;
+  }
+  return s / Math.sqrt(h.length);
+}
+
+export function controlById(id: string): ManifestControl | undefined {
+  return state.manifest.controls.find((c) => c.id === id);
+}
+
+const q = (sel: string) => { try { return document.querySelector(sel); } catch { return null; } };
+
+/** Resolve a target string into a live element. */
+export function resolve(target: string): Element | null {
+  const t = clean(target);
+  if (!t) return null;
+  const byOpId = q(`[data-op-id="${CSS.escape(t)}"]`); if (byOpId) return byOpId;
+  const byOp = q(`[data-op="${CSS.escape(t)}"]`); if (byOp) return byOp;
+  const c = controlById(t);
+  if (c?.selector) { const el = q(c.selector); if (el) return el; }
+  if (/^[#.\[]|^[a-z]+[#.\[]/i.test(t)) { const el = q(t); if (el) return el; }
+  const byId = document.getElementById(t); if (byId) return byId;
+  // Fuzzy label: prefer current page + visible.
+  let best: Element | null = null; let bestScore = 0;
+  for (const el of allInteractive()) {
+    const lbl = labelOf(el);
+    let s = score(t, lbl);
+    if (!s) continue;
+    if (isVisible(el)) s += 0.5;
+    if (s > bestScore) { bestScore = s; best = el; }
+  }
+  if (best && bestScore >= 1.5) return best;
+  // Manifest label fuzzy
+  const m = search(t)[0];
+  if (m && m.score >= 1.5) { const c2 = controlById(m.id); const el = c2?.selector ? q(c2.selector) : q(`[data-op="${m.id}"]`); if (el) return el; }
+  return null;
+}
+
+/** Find any region/element (for read): also considers headings, sections, tables. */
+export function resolveRegion(target: string): Element | null {
+  const el = resolve(target);
+  if (el) {
+    // An accordion trigger or tab → read its panel instead.
+    const ctl = el.getAttribute('aria-controls') || el.getAttribute('data-target')?.replace(/^#/, '');
+    const panel = ctl ? document.getElementById(ctl) : null;
+    return panel || el;
+  }
+  let best: Element | null = null; let bestScore = 0;
+  for (const h of document.querySelectorAll('h1,h2,h3,h4,legend,caption,[aria-label],summary')) {
+    if (h.closest('[data-operator-ignore]')) continue;
+    const s = score(target, h.getAttribute('aria-label') || h.textContent || '');
+    if (s > bestScore) { bestScore = s; best = h; }
+  }
+  if (!best || bestScore < 1.5) return null;
+  return best.matches('[aria-label]') && !best.matches('h1,h2,h3,h4') ? best : best.closest('section, [role=region], [role=tabpanel], [role=dialog], fieldset, table, .card, div') || best;
+}
+
+export function search(query: string): Match[] {
+  const out = new Map<string, Match>();
+  for (const c of state.manifest.controls) {
+    const s = score(query, `${c.label} ${(c.revealPath ?? []).join(' ')} ${c.route.replace(/[#/]/g, ' ')}`) + score(query, c.label);
+    if (s < 1) continue;
+    out.set(c.id, { id: c.id, label: c.label, route: c.route, role: c.role, danger: c.danger || undefined, where: [c.route, ...(c.revealPath ?? [])].join(' > '), score: +s.toFixed(2) });
+  }
+  const route = currentRoute();
+  for (const el of allInteractive()) {
+    const label = labelOf(el); if (!label) continue;
+    const s = score(query, label) * 2;
+    if (s < 1) continue;
+    const id = idOf(el);
+    const prev = out.get(id);
+    const vis = isVisible(el);
+    const m: Match = { id, label: label.slice(0, 60), route: el.closest('[data-route]')?.getAttribute('data-route') || route, role: roleOf(el), hidden: !vis || undefined, danger: isDanger(el) || undefined, where: prev?.where, score: +(Math.max(prev?.score ?? 0, s) + (vis ? 0.5 : 0)).toFixed(2) };
+    out.set(id, m);
+  }
+  for (const r of state.manifest.routes) {
+    const s = score(query, `${r.title} ${r.route.replace(/[#/]/g, ' ')}`);
+    if (s >= 1) out.set(`route:${r.route}`, { id: r.route, label: `Page: ${r.title}`, route: r.route, role: 'page', score: +(s - 0.5).toFixed(2) });
+  }
+  return [...out.values()].sort((a, b) => b.score - a.score).slice(0, 5);
+}
