@@ -87,6 +87,9 @@ textarea { min-height: 120px; padding: 12px 14px; font: 13px/1.5 var(--mono); re
 
 /* ---------- Mini demo ---------- */
 .mini-wrap { position: relative; }
+.more-demos { margin-top: 24px; }
+.more-demos h2 { margin: 0 0 10px; font: 700 16px/1.2 var(--display); }
+.more-demos-links { display: flex; flex-wrap: wrap; gap: 10px; }
 .mini { position: relative; border: 2px solid var(--edge); border-radius: var(--r-xl); background: var(--card); box-shadow: 0 10px 0 var(--shadow); overflow: hidden; rotate: 1.2deg; transition: rotate 0.5s var(--spring); user-select: none; }
 .mini-wrap:hover .mini { rotate: 0deg; }
 .m-bar { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-bottom: 2px solid var(--edge); background: var(--paper-2); }
