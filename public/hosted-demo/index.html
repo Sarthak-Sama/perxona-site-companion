@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Talk to a website | Perxona</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="brand">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>Perxona</span>
+    </header>
+    <section class="workspace" aria-label="Website voice demo">
+      <form id="site-form" class="site-form">
+        <div class="site-field">
+          <label for="site-url">Website URL</label>
+          <input id="site-url" type="text" inputmode="url" placeholder="https://developer.mozilla.org" autocomplete="url" required maxlength="2048">
+        </div>
+        <div id="access-field" class="access-field">
+          <label for="access-code">Demo access code</label>
+          <input id="access-code" type="password" placeholder="Enter access code" autocomplete="off" required maxlength="256">
+        </div>
+        <button id="open" class="primary" type="submit">Open site</button>
+      </form>
+      <p id="site-error" class="site-error" role="alert" hidden></p>
+      <div class="browser">
+        <div class="browser-bar">
+          <span class="connection" id="connection">No site open</span>
+          <span class="address" id="address"></span>
+          <button id="end" type="button" class="text-button" hidden>End session</button>
+        </div>
+        <div class="viewport">
+          <div id="intake" class="intake">
+            <div class="intake-content">
+              <h1>Talk to a website</h1>
+              <p>Open a public page, then ask Perxona to find, read, or navigate it.</p>
+              <div class="examples" aria-label="Example websites">
+                <button type="button" data-site="https://en.wikipedia.org/wiki/Voice_user_interface">Wikipedia</button>
+                <button type="button" data-site="https://developer.mozilla.org/en-US/">MDN Web Docs</button>
+              </div>
+            </div>
+          </div>
+          <iframe id="live" title="Live website session" tabindex="-1" sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" hidden></iframe>
+          <aside id="assistant" class="assistant" aria-label="Perxona voice assistant" hidden>
+            <div class="assistant-head">
+              <div><strong>Perxona</strong><span id="voice-status" class="voice-status">Ready</span></div>
+              <button id="collapse" class="text-button" type="button" aria-label="Hide avatar" aria-controls="avatar-stage" aria-expanded="true">Hide</button>
+            </div>
+            <div id="avatar-stage" class="avatar-stage">
+              <div id="avatar" class="avatar"></div>
+              <p id="avatar-status" class="avatar-status">Loading avatar…</p>
+            </div>
+            <div class="interaction">
+              <p id="user-caption" class="user-caption" hidden></p>
+              <p id="reply" class="reply" aria-live="polite">What would you like to do on this page?</p>
+              <p id="activity" class="activity" role="status" hidden></p>
+              <form id="command-form" class="command-form">
+                <button id="mic" type="button" class="mic" aria-label="Start microphone" aria-pressed="false">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                    <rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 18v3m-3 0h6"/>
+                  </svg>
+                </button>
+                <input id="command" aria-label="Type a command" placeholder="Type a command…" autocomplete="off" maxlength="500" required>
+                <button class="send" type="submit">Send</button>
+              </form>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

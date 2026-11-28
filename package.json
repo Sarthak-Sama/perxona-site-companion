@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vite build --config sdk/vite.config.js && vite build --config sdk/vite.lab.config.js",
+    "build": "vite build --config sdk/vite.config.js && vite build --config sdk/vite.lab.config.js && npm run build:hosted",
+    "build:hosted": "vite build --config sdk/vite.hosted.config.js",
     "watch": "vite build --config sdk/vite.config.js --watch",
     "dev": "node scripts/dev-server.mjs",
     "setup-agent": "node --env-file=.env.local scripts/setup-agent.mjs",
@@ -11,7 +12,8 @@
   },
   "dependencies": {
     "@vercel/blob": "^0.27.0",
-    "cheerio": "^1.0.0"
+    "cheerio": "^1.0.0",
+    "playwright-core": "1.65.1"
   },
   "devDependencies": {
     "playwright": "^1.65.1",

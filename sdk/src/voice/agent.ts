@@ -7,10 +7,13 @@ import { YES_RE, NO_RE } from '../dom/guard';
 import * as tel from '../telemetry';
 import * as session from '../session';
 
-type ToolFns = Record<string, (p: any) => Promise<string>>;
+type ToolFns = Record<string, (p: any, signal: AbortSignal) => Promise<string>>;
 type Opts = {
   api: string; prompt: string; firstMessage: string;
   clientTools: ToolFns;
+  /** Use a session-scoped transport when running outside the embedded SDK. */
+  requestTurn?: (body: string, signal: AbortSignal) => Promise<Response>;
+  skipConfirmationRetry?: boolean;
   /** Full assistant text when an LLM turn ends (non-empty only). */
   onAgentText: (t: string) => void;
   /** Each complete sentence as soon as it ends (for TTS); `full` is the turn's text so far (for captions). */
@@ -89,11 +92,12 @@ type Turn = { text: string; calls: ToolCall[]; held: string[]; ms: number };
 async function streamTurn(signal: AbortSignal, onText: (full: string) => void, hold: boolean, noTools = false, iter = 1): Promise<Turn> {
   const started = performance.now();
   tel.log('llm_request', { iter });
-  const r = await fetch(`${opts.api}/api/agent`, {
+  const body = JSON.stringify({ system, messages: history, ...(noTools ? { toolChoice: 'none' } : {}) });
+  const r = await (opts.requestTurn?.(body, signal) ?? fetch(`${opts.api}/api/agent`, {
     method: 'POST', signal,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ system, messages: history, ...(noTools ? { toolChoice: 'none' } : {}) }),
-  });
+    body,
+  }));
   if (!r.ok || !r.body) throw new Error(`agent ${r.status}: ${(await r.text().catch(() => '')).slice(0, 300)}`);
 
   let text = '';
@@ -152,18 +156,18 @@ function isAnswer(m: { content: string }): boolean {
   return t.length < 60 && (YES_RE.test(t) || NO_RE.test(t));
 }
 
-async function runTool(c: ToolCall): Promise<string> {
+async function runTool(c: ToolCall, signal: AbortSignal): Promise<string> {
   const fn = opts.clientTools[c.function.name];
   if (!fn) return JSON.stringify({ ok: false, error: `Unknown tool "${c.function.name}"` });
   let args: any = {};
   try { if (c.function.arguments.trim()) args = JSON.parse(c.function.arguments); }
   catch { return JSON.stringify({ ok: false, error: 'Tool arguments were not valid JSON.' }); }
-  try { return await fn(args); } catch (e) { return JSON.stringify({ ok: false, error: (e as Error).message }); }
+  try { return await fn(args, signal); } catch (e) { return JSON.stringify({ ok: false, error: (e as Error).message }); }
 }
 
 async function loop(id: number, c: AbortController, noGuard = false) {
   const live = () => id === runId && !c.signal.aborted;
-  let retried = noGuard; // a resumed run continues a task: the skipped-act guard does not apply
+  let retried = noGuard || !!opts.skipConfirmationRetry; // a resumed run continues a task: the skipped-act guard does not apply
   let mustAsk = false; // a tool returned NEEDS_CONFIRMATION: next turn may only speak the question
   try {
     for (let i = 0; i < MAX_ITER && live(); i++) {
@@ -196,7 +200,7 @@ async function loop(id: number, c: AbortController, noGuard = false) {
         inflight.i = results.length;
         const content = !live() ? JSON.stringify({ ok: false, error: 'cancelled: the user interrupted' })
           : mustAsk ? JSON.stringify({ ok: false, error: 'skipped: waiting for the user to confirm the previous step' })
-          : await runTool(call);
+          : await runTool(call, c.signal);
         // A full page navigation started: this page is going away. The pending result is written by the next page (resume()).
         if (session.navigatingTo()) return;
         if (content.includes('NEEDS_CONFIRMATION')) mustAsk = true;
