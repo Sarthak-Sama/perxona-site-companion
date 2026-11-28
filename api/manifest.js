@@ -4,7 +4,8 @@ import { randomUUID, createHash } from 'node:crypto';
 export const OPTIONS = preflight;
 
 const LOCAL_DIR = new URL('../.data/', import.meta.url);
-const useBlob = () => Boolean(env('BLOB_READ_WRITE_TOKEN') || (env('BLOB_STORE_ID') && env('VERCEL_OIDC_TOKEN')));
+// The SDK can obtain the OIDC token from Vercel's request context.
+const useBlob = () => Boolean(env('BLOB_READ_WRITE_TOKEN') || env('BLOB_STORE_ID'));
 let blobAccess = 'private';
 const localFile = (path) => new URL(path.replace(/^manifests\//, ''), LOCAL_DIR); // manifests/<id>.json -> .data/<id>.json, sites/<key>/latest.json -> .data/sites/<key>/latest.json
 
