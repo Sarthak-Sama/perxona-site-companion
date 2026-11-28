@@ -9,7 +9,7 @@ import { isDanger, hasFreshYes, requestConfirmation, consumeYes, noteUserYes, no
 
 export const hooks = {
   onToolStart: (_name: string, _params: unknown) => {},
-  onToolEnd: (_name: string, _result: string) => {},
+  onToolEnd: (_name: string, _result: string, _params?: unknown, _ms?: number) => {},
   /** The visitor clicked Confirm on the chip: tell the agent. */
   onChipConfirm: (_label: string) => {},
 };
@@ -130,8 +130,9 @@ export function clientTools(): Record<string, (p: any) => Promise<string>> {
       let res: string;
       try { res = await (fn as (p: any) => Promise<string>)(params ?? {}); }
       catch (e) { res = out({ ok: false, error: (e as Error).message }); }
-      state.log(`[tool] ${name}`, params, `${Math.round(performance.now() - t0)}ms`, res.slice(0, 300));
-      hooks.onToolEnd(name, res);
+      const ms = Math.round(performance.now() - t0);
+      state.log(`[tool] ${name}`, params, `${ms}ms`, res.slice(0, 300));
+      hooks.onToolEnd(name, res, params, ms);
       return res;
     };
   }

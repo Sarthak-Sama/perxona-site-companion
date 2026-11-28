@@ -71,6 +71,10 @@ async function boot() {
     else if (s === 'Idle' || s === 'Listening') ui.setState(busy ? 'thinking' : stt.isOn() ? 'listening' : 'idle');
   });
 
+  // Drop motion cues whose id the avatar doesn't have (the LLM sometimes invents them).
+  const motionIds = new Set((cfg.motions ?? []).map((x) => x.id));
+  const cleanCues = (t: string) => t.replace(/\[MOTION\s+([^\]:\s]+)[^\]]*\]/g, (m, id) => (motionIds.has(id) ? m : '')).replace(/\s{2,}/g, ' ').trim();
+
   // --- agent ---------------------------------------------------------------
   let busy = false;
   let fillerTimer = 0;
@@ -84,7 +88,9 @@ async function boot() {
     prompt: buildPrompt(state.manifest, cfg.motions ?? []),
     firstMessage: FIRST_MESSAGE,
     clientTools: clientTools(),
-    onAgentText: (t) => {
+    onAgentText: (raw) => {
+      const t = cleanCues(raw);
+      window.dispatchEvent(new CustomEvent('pxo:agent', { detail: raw }));
       clearTimeout(fillerTimer);
       setBusy(false);
       ui.caption(tts.stripCues(t));
@@ -94,7 +100,7 @@ async function boot() {
     onError: (e) => ui.activity(`⚠️ ${e}`),
   });
   hooks.onToolStart = (name, p) => { setBusy(true); ui.activity(TOOL_LABEL[name]?.(p ?? {}) ?? name); };
-  hooks.onToolEnd = (_n, res) => { if (res.includes('NEEDS_CONFIRMATION')) ui.activity('✋ Waiting for your OK'); };
+  hooks.onToolEnd = (n, res, params, ms) => { window.dispatchEvent(new CustomEvent('pxo:tool', { detail: { name: n, params, ms, res } })); if (res.includes('NEEDS_CONFIRMATION')) ui.activity('✋ Waiting for your OK'); };
   hooks.onChipConfirm = () => userSaid('Yes, confirmed. Go ahead.', true);
 
   // --- user input ----------------------------------------------------------

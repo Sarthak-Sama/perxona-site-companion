@@ -14,7 +14,7 @@ for (const f of ['.env.local', '.env']) {
   }
 }
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.map': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.mp3': 'audio/mpeg' };
-const PORT = Number(process.env.PORT || 3000);
+const PORT = Number(process.env.PORT || 3030);
 
 createServer(async (req, res) => {
   try {

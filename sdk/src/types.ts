@@ -10,5 +10,5 @@ export type Match = { id: string; label: string; route: string; role?: string; h
 export type ActAction = 'click' | 'toggle' | 'fill' | 'select' | 'highlight';
 export type Config = {
   perxonaPubKey: string; region: string; presenterUrl: string; avatarId: string; sceneId: string; perxonaVoiceId?: string;
-  voiceMode: 'eleven' | 'perxona'; defaultVoiceId: string; motions: { id: string; name: string }[];
+  voiceMode: 'eleven' | 'perxona'; defaultVoiceId: string; motions: { id: string; name: string; tags?: string[] }[];
 };
