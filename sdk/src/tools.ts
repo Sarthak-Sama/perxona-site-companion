@@ -3,7 +3,7 @@ import { state, sleep, clean } from './state';
 import { snapshot, labelOf, idOf, mainRoot, currentRoute, isVisible } from './dom/snapshot';
 import { resolve, resolveRegion, search, searchViews, controlById } from './dom/resolve';
 import { findView, topViews, childViews, controlsOfView, viewOfControl } from './dom/views';
-import { reveal, navigate, samePath } from './dom/reveal';
+import { reveal, navigate, samePath, revealMissing } from './dom/reveal';
 import * as session from './session';
 import { act as doAct } from './dom/act';
 import { spotlight, confirmChip, dismissChip } from './dom/spotlight';
@@ -84,13 +84,22 @@ async function actCore({ target, action, value, confirmed }: Step, pace = 600, r
   const c = controlById(target);
   if (c?.recipe?.length && action === 'click') return tools.run_recipe({ id: c.id, confirmed });
   let el = resolve(target);
+  const opened: string[] = [];
   if (!el) {
     const route = onOtherPage(target);
-    if (!route) return notFound(target);
-    await navigate(route, { remaining: remaining ?? [{ target, action, value }] });
-    return navigatedOut(route);
+    if (route) {
+      const stayed = await navigate(route, { remaining: remaining ?? [{ target, action, value }] });
+      if (!stayed || session.navigatingTo()) return navigatedOut(route);
+      el = resolve(target); // SPA route change: the target may exist now
+    }
   }
-  const opened = await reveal(el);
+  if (!el) {
+    // Not in the DOM (conditionally rendered): replay the manifest view path to open it, then re-resolve.
+    const m = await revealMissing(target);
+    if (!m) return notFound(target);
+    el = m.el; opened.push(...m.opened);
+  }
+  opened.push(...(await reveal(el)));
   if (session.navigatingTo()) return navigatedOut(session.navigatingTo());
   if (action !== 'highlight' && !isVisible(el)) {
     // ARIA reveal didn't work: replay the recorded opener path of the control's view.

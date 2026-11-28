@@ -72,5 +72,7 @@ export function beforeNavigate(route: string, remainingIntent?: unknown): boolea
   setTimeout(() => { navTo = ''; }, 6000); // navigation did not happen (blocked?): unfreeze persistence
   return true;
 }
+/** An SPA route change happened instead of a full navigation: drop the pending-task snapshot. */
+export function cancelNavigate() { if (!navTo) return; navTo = ''; if (active) save(false); }
 /** Route of a full navigation already under way (the page is about to unload), else ''. */
 export const navigatingTo = () => navTo;

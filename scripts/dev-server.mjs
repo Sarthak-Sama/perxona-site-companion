@@ -43,6 +43,9 @@ createServer(async (req, res) => {
     let p = normalize(decodeURIComponent(url.pathname));
     if (p.endsWith('/')) p += 'index.html';
     let file = join(root, 'public', p);
+    // pushState SPA fixtures: extension-less deep links fall back to the app shell.
+    const spa = p.match(/^\/fixtures\/(shop-admin)\/(?!.*\.)/);
+    if (spa && !(await stat(file).catch(() => null))) file = join(root, 'public', 'fixtures', spa[1], 'index.html');
     if ((await stat(file).catch(() => null))?.isDirectory()) file = join(file, 'index.html');
     const data = await readFile(file);
     res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
