@@ -31,6 +31,17 @@
   .tree details { border-bottom:1px solid var(--line); }
   .tree summary { padding:8px 12px; cursor:pointer; font-weight:600; }
   .tree summary small { color:var(--muted); font-weight:400; }
+  .tree details.view { border-bottom:0; }
+  .tree .vbody { margin-left:14px; border-left:1px solid var(--line); }
+  .tree .kind { display:inline-block; min-width:92px; font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:#b9a8ff; }
+  .tree .k-dialog > summary .kind, .tree .k-drawer > summary .kind { color:#ffb86b; }
+  .tree .k-tab > summary .kind { color:#6bd3ff; }
+  .tree .k-accordion > summary .kind { color:#7be3a3; }
+  .tree .sum { display:block; margin:0 0 0 100px; font-size:12px; font-weight:400; }
+  .modes { display:flex; gap:8px; margin:4px 0 8px; flex-wrap:wrap; }
+  .modes button.on { background:var(--accent); }
+  .steps-help { margin:6px 0 10px 18px; padding:0; color:var(--muted); font-size:13px; }
+  .steps-help li { margin:2px 0; }
   .tree .ctl { display:flex; gap:8px; align-items:center; padding:4px 12px 4px 28px; }
   .tree .ctl code { color:#b9a8ff; font-size:12px; }
   .tree .ctl .path { color:var(--muted); font-size:12px; margin-left:auto; text-align:right; }
@@ -67,12 +78,37 @@
 
   <section class="step">
     <h2><span class="n">3</span> Ingest your site</h2>
-    <p class="hint">We crawl the page (and up to 9 same-origin links) and map every control, including ones hidden in tabs, accordions and modals.</p>
-    <div class="row">
-      <div><label for="site-url">Site URL</label><input id="site-url" type="url" placeholder="https://your-app.com/"></div>
-      <button id="ingest">Ingest</button>
+    <p class="hint">Map every control, including ones hidden in tabs, accordions, dialogs and drawers, as a tree of views.</p>
+    <div class="modes">
+      <button id="tab-crawl" class="ghost on" type="button">Crawl static HTML</button>
+      <button id="tab-explore" class="ghost" type="button">Explore in browser (recommended for React/JS apps &amp; logged-in pages)</button>
     </div>
-    <div class="status" id="ingest-status"></div>
+    <div id="mode-crawl">
+      <p class="hint">We fetch the page (and up to 9 same-origin links) and read the HTML. Works for server-rendered or static sites.</p>
+      <div class="row">
+        <div><label for="site-url">Site URL</label><input id="site-url" type="url" placeholder="https://your-app.com/"></div>
+        <button id="ingest">Ingest</button>
+      </div>
+      <div class="status" id="ingest-status"></div>
+    </div>
+    <div id="mode-explore" hidden>
+      <p class="hint">The explorer runs inside your real, rendered site, so it sees client-rendered UI and pages behind your login. It clicks through tabs, accordions, menus and dialogs (never destructive buttons or submits).</p>
+      <ol class="steps-help">
+        <li>Your site must already have the Perxona snippet installed (step 5). Generate it first with any manifest, and add it to your site.</li>
+        <li>Sign in to your site if needed, then press <b>Open explorer</b>. It loads your site with <code>?pxo-explore</code>.</li>
+        <li>Wait about a minute. When it finishes, the manifest URL is printed in the assistant dock.</li>
+        <li>Paste that URL below and press <b>Load manifest</b>.</li>
+      </ol>
+      <div class="row">
+        <div><label for="explore-url">Site URL (with snippet installed)</label><input id="explore-url" type="url" placeholder="https://your-app.com/"></div>
+        <button id="explore-open" type="button">Open explorer</button>
+      </div>
+      <div class="row">
+        <div><label for="explore-manifest">Manifest URL printed by the explorer</label><input id="explore-manifest" type="url" placeholder="https://&lt;app&gt;/m/&lt;id&gt;.json"></div>
+        <button id="explore-load" type="button" class="ghost">Load manifest</button>
+      </div>
+      <div class="status" id="explore-status"></div>
+    </div>
     <div class="tree" id="tree" hidden></div>
   </section>
 

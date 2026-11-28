@@ -45,7 +45,54 @@ $('preview').addEventListener('click', async () => {
   }
 });
 
+const KIND_ICON = { page: '▤', tab: '⊟', accordion: '▾', dialog: '◫', drawer: '◨', menu: '☰', section: '◇' };
+
+function ctlRow(c) {
+  return `<div class="ctl ${c.danger ? 'danger' : ''}"><input type="checkbox" title="Requires confirmation" data-id="${esc(c.id)}" ${c.danger ? 'checked' : ''}><code>${esc(c.id)}</code> ${esc(c.label)}<span class="path">${esc((c.revealPath || []).join(' › '))}</span></div>`;
+}
+
+// Per-kind counts, e.g. "9 page · 13 tab · 5 accordion"
+function kindCounts(m) {
+  const k = {};
+  for (const v of m.views || []) k[v.kind] = (k[v.kind] || 0) + 1;
+  return k;
+}
+
 function renderTree() {
+  const shown = (c) => c.role !== 'link';
+  if (!Array.isArray(manifest.views) || !manifest.views.length) return renderFlatTree(); // v1 manifest
+  const views = manifest.views;
+  const kids = new Map();
+  const ctls = new Map();
+  const ids = new Set(views.map((v) => v.id));
+  for (const v of views) {
+    const p = v.parent && ids.has(v.parent) ? v.parent : '';
+    if (!kids.has(p)) kids.set(p, []);
+    kids.get(p).push(v);
+  }
+  for (const c of manifest.controls) {
+    if (!shown(c)) continue;
+    const k = ids.has(c.view) ? c.view : '';
+    if (!ctls.has(k)) ctls.set(k, []);
+    ctls.get(k).push(c);
+  }
+  const total = (v) => (ctls.get(v.id)?.length || 0) + (kids.get(v.id) || []).reduce((n, ch) => n + total(ch), 0);
+  const dangerIn = (v) => (ctls.get(v.id) || []).some((c) => c.danger) || (kids.get(v.id) || []).some(dangerIn);
+  const node = (v, depth) => {
+    const own = ctls.get(v.id) || [];
+    const sub = kids.get(v.id) || [];
+    return `<details class="view k-${esc(v.kind)}" ${depth === 0 && dangerIn(v) ? 'open' : ''}>
+      <summary><span class="kind" title="${esc(v.kind)}">${KIND_ICON[v.kind] || '•'} ${esc(v.kind)}</span> ${esc(v.title)} <small>${total(v)} controls${v.path?.length ? ` · via ${esc(v.path.join(' › '))}` : ''}</small>${v.summary ? `<small class="sum">${esc(v.summary)}</small>` : ''}</summary>
+      <div class="vbody">${own.map(ctlRow).join('')}${sub.map((ch) => node(ch, depth + 1)).join('')}</div>
+    </details>`;
+  };
+  const roots = kids.get('') || [];
+  const loose = ctls.get('') || [];
+  $('tree').innerHTML = roots.map((v) => node(v, 0)).join('') + (loose.length ? `<details class="view"><summary>Other controls <small>${loose.length}</small></summary><div class="vbody">${loose.map(ctlRow).join('')}</div></details>` : '');
+  $('tree').hidden = false;
+}
+
+function renderFlatTree() {
   const groups = new Map();
   for (const c of manifest.controls) {
     if (c.role === 'link') continue;
@@ -56,10 +103,18 @@ function renderTree() {
   const title = (r) => manifest.routes.find((x) => x.route === r)?.title || r;
   $('tree').innerHTML = [...groups].map(([route, list]) => `
     <details ${list.some((c) => c.danger) ? 'open' : ''}><summary>${esc(title(route))} <small>${esc(route)} · ${list.length} controls</small></summary>
-    ${list.map((c) => `<div class="ctl ${c.danger ? 'danger' : ''}"><input type="checkbox" title="Requires confirmation" data-id="${esc(c.id)}" ${c.danger ? 'checked' : ''}><code>${esc(c.id)}</code> ${esc(c.label)}<span class="path">${esc((c.revealPath || []).join(' › '))}</span></div>`).join('')}
+    ${list.map(ctlRow).join('')}
     </details>`).join('');
   $('tree').hidden = false;
 }
+
+function describe(m, pages) {
+  const danger = m.controls.filter((c) => c.danger).length;
+  const k = kindCounts(m);
+  const kinds = Object.entries(k).map(([n, v]) => `${v} ${n}${v === 1 ? '' : 's'}`).join(', ');
+  return `${pages ? `${pages} page(s), ` : ''}${m.routes.length} routes${kinds ? `, ${kinds}` : ''}, ${m.controls.length} controls (${danger} flagged destructive). Uncheck/check to change confirmation rules.`;
+}
+
 $('tree').addEventListener('change', (e) => {
   const id = e.target.dataset?.id; if (!id) return;
   const c = manifest.controls.find((x) => x.id === id);
@@ -76,14 +131,55 @@ $('ingest').addEventListener('click', async () => {
     const data = await r.json();
     if (!r.ok) throw new Error(data.error);
     manifest = data.manifest;
-    const hidden = manifest.controls.filter((c) => c.revealPath?.length).length;
-    const danger = manifest.controls.filter((c) => c.danger).length;
-    setStatus('ingest-status', `${data.pages} page(s), ${manifest.routes.length} routes, ${manifest.controls.length} controls (${hidden} hidden, ${danger} flagged destructive). Uncheck/check to change confirmation rules.`);
+    setStatus('ingest-status', describe(manifest, data.pages));
     renderTree();
   } catch (e) {
     setStatus('ingest-status', `Crawl failed: ${e.message}`, true);
   } finally { $('ingest').disabled = false; }
 });
+
+// ---- Ingest mode toggle + browser explorer ----
+function setMode(mode) {
+  $('mode-crawl').hidden = mode !== 'crawl';
+  $('mode-explore').hidden = mode !== 'explore';
+  $('tab-crawl').classList.toggle('on', mode === 'crawl');
+  $('tab-explore').classList.toggle('on', mode === 'explore');
+}
+$('tab-crawl').addEventListener('click', () => setMode('crawl'));
+$('tab-explore').addEventListener('click', () => setMode('explore'));
+
+function exploreUrl() {
+  const raw = $('explore-url').value.trim();
+  let u;
+  try { u = new URL(raw); } catch { return ''; }
+  const sep = u.search || raw.includes('?') ? '&' : '?';
+  // Keep any #hash after the query.
+  return u.hash ? raw.replace(u.hash, '') + sep + 'pxo-explore' + u.hash : raw + sep + 'pxo-explore';
+}
+$('explore-open').addEventListener('click', () => {
+  const u = exploreUrl();
+  if (!u) return setStatus('explore-status', 'Enter a valid site URL first (including https://).', true);
+  window.open(u, '_blank');
+  setStatus('explore-status', 'Opened. Wait for the explorer to finish (about a minute), then copy the manifest URL it prints in the assistant dock and paste it below.');
+});
+$('explore-load').addEventListener('click', async () => {
+  const u = $('explore-manifest').value.trim();
+  if (!u) return setStatus('explore-status', 'Paste the manifest URL printed by the explorer.', true);
+  $('explore-load').disabled = true;
+  setStatus('explore-status', 'Loading…');
+  try {
+    const r = await fetch(u);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const m = await r.json();
+    if (!m || !Array.isArray(m.controls) || !Array.isArray(m.routes)) throw new Error('not a manifest');
+    manifest = m;
+    setStatus('explore-status', describe(manifest));
+    renderTree();
+  } catch (e) {
+    setStatus('explore-status', `Could not load manifest: ${e.message}`, true);
+  } finally { $('explore-load').disabled = false; }
+});
+$('site-url').addEventListener('input', () => { if (!$('explore-url').value) $('explore-url').placeholder = $('site-url').value; });
 
 function snippet() {
   const attrs = [
@@ -107,6 +203,7 @@ $('generate').addEventListener('click', async () => {
       for (const c of Array.isArray(extra) ? extra : [extra]) {
         const i = m.controls.findIndex((x) => x.id === c.id);
         const merged = { selector: '', route: c.route || m.routes[0]?.route || '/', label: c.label || c.id, ...(i >= 0 ? m.controls[i] : {}), ...c };
+        if (m.views?.length && !merged.view) merged.view = (m.views.find((v) => v.kind === 'page' && v.route === merged.route) || m.views[0]).id;
         if (i >= 0) m.controls[i] = merged; else m.controls.unshift(merged);
       }
     } catch (e) { return setStatus('gen-status', `Action map is not valid JSON: ${e.message}`, true); }
@@ -140,5 +237,7 @@ $('open-demo').addEventListener('click', () => {
 });
 
 $('site-url').value = `${location.origin}/demo/`;
+$('explore-url').value = `${location.origin}/demo/`;
+setMode('crawl');
 loadCatalog();
 loadVoices();
