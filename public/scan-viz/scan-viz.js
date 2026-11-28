@@ -15,7 +15,7 @@
 
   var NS = 'http://www.w3.org/2000/svg';
   var PHASES = ['fetch', 'parse', 'views', 'enrich', 'save'];
-  var STEP = { fetch: 'Download', parse: 'Read structure', views: 'Find hidden views', enrich: 'Learn meaning', save: 'Save map' };
+  var STEP = { fetch: 'Fetch', parse: 'Read', views: 'Map', enrich: 'Enrich', save: 'Save' };
   var CAPTION = {
     idle: function () { return 'Paste a link and we will map every page, tab and dialog on the site.'; },
     fetch: function (h) { return 'Downloading ' + (h || 'the site') + '.'; },
@@ -133,11 +133,9 @@
       '<defs>' +
       '<clipPath id="' + id + 'c"><rect x="14" y="12" width="272" height="212" rx="10"/></clipPath>' +
       '<linearGradient id="' + id + 'b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="wf-st0"/><stop offset="1" class="wf-st1"/></linearGradient>' +
-      '<filter id="' + id + 'f" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur stdDeviation="7"/></filter>' +
-      '<filter id="' + id + 'g" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur stdDeviation="4"/></filter>' +
       '</defs>' +
       '<g class="wf-page">' +
-      '<rect class="wf-shadow" x="26" y="30" width="248" height="200" rx="14" filter="url(#' + id + 'f)"/>' +
+      '<rect class="wf-shadow" x="14" y="19" width="272" height="212" rx="10"/>' +
       '<rect class="wf-win" x="14" y="12" width="272" height="212" rx="10"/>' +
       '<g clip-path="url(#' + id + 'c)">' +
       '<rect class="wf-chrome" x="14" y="12" width="272" height="22"/>' +
@@ -169,9 +167,9 @@
       '</g>' +
       // hidden layers that lift out of the page (outside the clip so they can leave the window)
       '<g class="wf-layers">' +
-      layer('l0', -12, -12, 26, 147, 186, 24, 'Tab panel', id, L(34, 154, 120, 4, 'wf-bar') + L(34, 162, 84, 4, 'wf-bar')) +
-      layer('l2', -16, -14, 24, 199, 252, 22, 'Accordion', id, L(34, 205, 150, 3.5, 'wf-bar') + L(34, 212, 110, 3.5, 'wf-bar')) +
-      layer('l1', -20, -24, 92, 66, 156, 96, 'Dialog', id,
+      layer('l0', -12, -12, 26, 147, 186, 24, 'Tab panel', L(34, 154, 120, 4, 'wf-bar') + L(34, 162, 84, 4, 'wf-bar')) +
+      layer('l2', -16, -14, 24, 199, 252, 22, 'Accordion', L(34, 205, 150, 3.5, 'wf-bar') + L(34, 212, 110, 3.5, 'wf-bar')) +
+      layer('l1', -20, -24, 92, 66, 156, 96, 'Dialog',
         L(104, 80, 70, 6, 'wf-strong') + L(104, 94, 128, 4, 'wf-bar') + L(104, 102, 100, 4, 'wf-bar') + L(104, 110, 112, 4, 'wf-bar') +
         L(152, 138, 40, 13, 'wf-outline', 6.5) + L(197, 138, 40, 13, 'wf-danger', 6.5) + L(206, 143, 22, 3, 'wf-onacc', 1.5)) +
       '</g>' +
@@ -179,10 +177,10 @@
       '<path class="wf-arrow" d="M0 0v13.2l3.3-3.1 2.4 5.3 2.3-1-2.4-5.2h4.6z"/></g>' +
       '</svg>';
   }
-  function layer(cls, dx, dy, x, y, w, h, label, id, inner) {
+  function layer(cls, dx, dy, x, y, w, h, label, inner) {
     var cw = label.length * 4.6 + 12;
     return '<g class="wf-layer ' + cls + '" style="--dx:' + dx + 'px;--dy:' + dy + 'px">' +
-      '<rect class="wf-lshadow" x="' + (x + 4) + '" y="' + (y + 8) + '" width="' + w + '" height="' + h + '" rx="7" filter="url(#' + id + 'g)"/>' +
+      '<rect class="wf-lshadow" x="' + (x + 4) + '" y="' + (y + 8) + '" width="' + w + '" height="' + h + '" rx="7"/>' +
       '<rect class="wf-lbody" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="7"/>' + inner +
       '<rect class="wf-lchip" x="' + x + '" y="' + (y - 15) + '" width="' + cw + '" height="12" rx="6"/>' +
       '<text class="wf-lchiptx" x="' + (x + cw / 2) + '" y="' + (y - 6.4) + '" text-anchor="middle">' + label + '</text></g>';
@@ -328,7 +326,7 @@
       this.el.removeAttribute('data-loaded');
       this.$.graph.classList.remove('is-live', 'has-tree', 'is-saved');
       this.$.url.textContent = ''; this.$.host.textContent = ''; this.$.live.textContent = '';
-      this.$.steps.forEach(function (li) { li.className = ''; });
+      this.$.steps.forEach(function (li) { li.className = ''; li.removeAttribute('aria-current'); });
       this.$.layers.forEach(function (l) { l.classList.remove('is-lifted'); });
       this.$.hots.forEach(function (l) { l.classList.remove('is-hot'); });
       this.$.tedges.textContent = ''; this.$.nodes.textContent = ''; this.$.chips.textContent = ''; this.$.redges.textContent = '';
@@ -367,6 +365,7 @@
       this.$.steps.forEach(function (li, i) {
         if (i < idx) li.className = i === prevIdx || li.classList.contains('is-done') ? 'is-done' : 'is-skipped';
         else li.className = i === idx ? 'is-active' : '';
+        if (i === idx) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
       });
       this._caption(CAPTION[name](this.host));
       this.el.setAttribute('data-loaded', '');
@@ -386,6 +385,7 @@
       this.$.steps.forEach(function (li, i) {
         if (i === lastIdx || li.classList.contains('is-active')) li.className = 'is-done';
         else if (!li.classList.contains('is-done')) li.className = 'is-skipped';
+        li.removeAttribute('aria-current');
       });
       this.cur = 'done'; this.curAt = now();
       this._attr('phase', 'done'); this._attr('state', 'done');

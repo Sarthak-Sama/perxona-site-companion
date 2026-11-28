@@ -6,7 +6,14 @@
 <title>Perxona: your site, operated by voice</title>
 <meta name="description" content="How Perxona works, in plain words: a voice companion that finds buried settings on any website and does them for the visitor.">
 <meta name="color-scheme" content="light dark">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230A84FF'/%3E%3Ccircle cx='12' cy='14' r='2' fill='%23fff'/%3E%3Ccircle cx='20' cy='14' r='2' fill='%23fff'/%3E%3Cpath d='M11 20q5 4 10 0' stroke='%23fff' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="/assets/blob.svg" type="image/svg+xml">
+<script>
+  try {
+    const theme = localStorage.getItem('pxo-theme');
+    if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+  } catch {}
+</script>
+<link rel="stylesheet" href="/assets/theme.css">
 <link rel="stylesheet" href="/presentation/presentation.css">
 </head>
 <body>
@@ -39,7 +46,7 @@
 
 <div class="bar" aria-hidden="true"><i id="bar"></i></div>
 <header class="top">
-  <a class="mark" href="#title" aria-label="Perxona, back to start"><svg viewBox="0 0 100 120" aria-hidden="true"><use href="#av"/></svg>Perxona</a>
+  <a class="mark" href="#title" aria-label="Perxona, back to start"><img src="/assets/blob.svg" alt="">Perxona</a>
   <div class="here" id="here" aria-live="off">1 / 13</div>
 </header>
 <nav class="rail" id="rail" aria-label="Sections"></nav>
@@ -162,7 +169,7 @@
     <div>
       <h2>One script tag. Then just ask.</h2>
       <p class="lede">Paste a single line into your page. A visitor says &#8220;switch billing to annual&#8221; and the companion does it. If an action is risky, it asks first.</p>
-      <details class="hood"><summary>Under the hood</summary><div class="body">
+      <details class="hood"><summary class="btn ghost sm">Under the hood</summary><div class="body">
         <p>The tag loads <code>operator.js</code>, about 115 KB with the avatar loader, voice, explorer and agent loop in it.</p>
         <p>Everything else is optional: <code>data-avatar</code>, <code>data-voice</code>, <code>data-manifest</code>, <code>data-api</code>.</p>
       </div></details>
@@ -190,7 +197,7 @@
       <h2>First, it learns your site.</h2>
       <p class="lede">Perxona keeps a map of every page, tab, accordion and dialog, and the controls inside them. So it never has to guess where a setting lives.</p>
       <p class="pathline">To reach <b>Unblock Kenji</b> the map says: <code>Settings, Privacy, Safety, Blocked accounts</code>. The companion opens each one for you.</p>
-      <details class="hood"><summary>Under the hood</summary><div class="body">
+      <details class="hood"><summary class="btn ghost sm">Under the hood</summary><div class="body">
         <p>The map is a &#8220;site graph&#8221; (Manifest v2). Each view has a kind, a parent, and the list of opener controls to click to get there. Each control knows its view.</p>
         <p>The agent&#8217;s prompt carries an indented outline of this tree, capped at 4 KB. The <code>site_map</code> tool opens one branch at a time.</p>
       </div></details>
@@ -247,7 +254,7 @@
         <p>An in-browser explorer opens tabs, accordions and menus, records what appears, then puts the page back. It <b style="color:var(--ink);font-weight:600">never clicks anything destructive</b>: delete, submit, pay, external links.</p>
       </div>
     </div>
-    <details class="hood"><summary>Under the hood</summary><div class="body">
+    <details class="hood"><summary class="btn ghost sm">Under the hood</summary><div class="body">
       <p>The crawler is <code>/api/crawl?url=</code>. The explorer runs from <code>?pxo-explore</code> or <code>PerxonaOperator.explore()</code>: it visits every same-origin route, tries openers breadth-first (depth 4, up to 400 views, about 60 s), and skips danger words, submit buttons and file inputs.</p>
     </div></details>
   </div>
@@ -259,7 +266,7 @@
     <div>
       <h2>Then AI adds meaning.</h2>
       <p class="lede">A model reads each view and writes down what people would actually say: keywords like &#8220;people I&#8217;ve muted&#8221; and example requests. The finished map is saved for your site, and found again automatically.</p>
-      <details class="hood"><summary>Under the hood</summary><div class="body">
+      <details class="hood"><summary class="btn ghost sm">Under the hood</summary><div class="body">
         <p><code>/api/enrich</code> makes one JSON-mode LLM call per batch of about 12 views, four in parallel (about 6 s on the demo). It skips items already enriched.</p>
         <p>Maps are stored in Blob at <code>sites/&lt;key&gt;/latest.json</code>, where the key is the first 16 hex of <code>sha256(origin)</code>.</p>
       </div></details>
@@ -299,7 +306,7 @@
     <div>
       <h2>The brain is a loop.</h2>
       <p class="lede">You talk. Your words become text. A fast language model decides what to do, asks the page to do it, sees what happened, and answers out loud. If it needs more, it goes around again.</p>
-      <details class="hood"><summary>Under the hood</summary><div class="body">
+      <details class="hood"><summary class="btn ghost sm">Under the hood</summary><div class="body">
         <p>The model is DeepSeek V4.1 Flash through ai&amp;. <code>/api/agent</code> on Vercel is a thin streaming proxy that owns the model, tools and settings. The loop itself runs in the browser.</p>
         <p>Each tool call runs in the page, its result goes back to the model, and the loop repeats, up to 8 laps. Speaking over it cancels the request.</p>
       </div></details>
@@ -338,7 +345,7 @@
         <li><i>3</i><div><b>Act</b><span>Clicks, toggles or types, like a person would.</span></div></li>
         <li><i>4</i><div><b>Verify</b><span>Reads the control&#8217;s state back before it says &#8220;done&#8221;.</span></div></li>
       </ol>
-      <details class="hood"><summary>Under the hood</summary><div class="body">
+      <details class="hood"><summary class="btn ghost sm">Under the hood</summary><div class="body">
         <p><code>reveal()</code> opens ARIA containers. If that is not enough, <code>act</code> replays the view&#8217;s opener path from the site map.</p>
         <p>A target is matched by id, <code>data-op</code>, map id, CSS selector, then fuzzy label.</p>
       </div></details>
@@ -381,7 +388,7 @@
       <g clip-path="url(#hclip)"><rect width="560" height="400" mask="url(#hmask)" style="fill:var(--ink);opacity:.34"/></g>
       <rect id="hRing" class="acc" x="112" y="8" width="90" height="38" rx="10" style="stroke-width:2.4"/>
       <g id="hNote"><rect id="hNoteBox" x="112" y="52" width="150" height="26" rx="13" style="fill:var(--ink)"/><text id="hNoteTxt" x="187" y="69" font-size="12.5" text-anchor="middle" style="fill:var(--bg)">Opening Privacy</text></g>
-      <g class="verify"><circle cx="446" cy="204" r="13" style="fill:var(--accent)"/><path d="M439 204l5 5 9-10" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text class="m ta" x="468" y="190" font-size="11" style="display:none">aria-checked</text></g>
+      <g class="verify"><circle cx="446" cy="204" r="13" style="fill:var(--accent)"/><path d="M439 204l5 5 9-10" fill="none" stroke="var(--char)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text class="m ta" x="468" y="190" font-size="11" style="display:none">aria-checked</text></g>
     </svg>
   </div>
 </section>
@@ -392,7 +399,7 @@
     <div>
       <h2>It asks before anything risky.</h2>
       <p class="lede">Delete, unblock, pay, cancel: the page itself refuses until you say <b>yes</b> out loud or click <b>Confirm</b>. The rule is in the code, not just in the prompt.</p>
-      <details class="hood"><summary>Under the hood</summary><div class="body">
+      <details class="hood"><summary class="btn ghost sm">Under the hood</summary><div class="body">
         <p>A control counts as risky if the map says so, it has <code>data-danger</code>, or its text matches words like delete, remove, cancel, pay, unblock, revoke.</p>
         <p><code>act</code> returns <code>NEEDS_CONFIRMATION</code> unless the visitor&#8217;s fresh yes arrived within 20 s. The model passing <code>confirmed:true</code> alone is not enough.</p>
         <p>This stops the agent, not the page&#8217;s own scripts. It is a guard rail, not a security boundary.</p>
@@ -405,7 +412,7 @@
       <rect class="box" x="526" y="120" width="126" height="60" rx="10" style="stroke:none"/>
       <text x="589" y="146" font-size="15" text-anchor="middle" font-weight="600">Unblock</text>
       <text class="t2" x="589" y="166" font-size="13" text-anchor="middle">Kenji</text>
-      <g class="done"><circle cx="656" cy="104" r="14" style="fill:var(--accent)"/><path d="M649 104l5 5 9-10" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>
+      <g class="done"><circle cx="656" cy="104" r="14" style="fill:var(--accent)"/><path d="M649 104l5 5 9-10" fill="none" stroke="var(--char)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>
       <!-- gate -->
       <line class="ln" x1="320" y1="70" x2="320" y2="230"/><line class="ln" x1="370" y1="70" x2="370" y2="230"/>
       <rect class="box bar-l" x="324" y="72" width="42" height="76" rx="4" style="stroke:var(--ink)"/>
@@ -427,7 +434,7 @@
       </g>
       <g class="s3">
         <rect x="342" y="334" width="80" height="46" rx="23" style="fill:var(--accent)"/>
-        <text x="382" y="362" font-size="15" text-anchor="middle" style="fill:#fff" font-weight="500">&#8220;yes&#8221;</text>
+        <text x="382" y="362" font-size="15" text-anchor="middle" style="fill:var(--char)" font-weight="500">&#8220;yes&#8221;</text>
         <text class="t2" x="446" y="362" font-size="13" text-anchor="middle">or</text>
         <rect class="box" x="470" y="334" width="100" height="46" rx="23" style="stroke:var(--accent)"/>
         <text class="ta" x="520" y="362" font-size="15" text-anchor="middle" font-weight="500">Confirm</text>
@@ -461,7 +468,7 @@
       <line id="lipHead" class="acc" x1="310" y1="30" x2="310" y2="296" style="stroke-width:1.6"/>
       <text class="m ta" id="lipClock" x="790" y="22" font-size="13" text-anchor="end">audio clock 0.00 s</text>
     </svg>
-    <details class="hood"><summary>Under the hood</summary><div class="body">
+    <details class="hood"><summary class="btn ghost sm">Under the hood</summary><div class="body">
       <p>The mouth looks up the shape at <i>audible</i> time plus 40 ms, measured from the browser&#8217;s output timestamp, not from when we pressed play. Loudness (RMS of the decoded audio) closes the mouth in silences. Perxona&#8217;s own audio is muted so ours leads. The timings in this picture are illustrative.</p>
     </div></details>
   </div>
@@ -473,7 +480,7 @@
     <div>
       <h2>It goes where the work is.</h2>
       <p class="lede">The avatar moves next to the control it&#8217;s working on and gestures with Perxona&#8217;s own motions, so a visitor can see what is happening.</p>
-      <details class="hood"><summary>Under the hood</summary><div class="body">
+      <details class="hood"><summary class="btn ghost sm">Under the hood</summary><div class="body">
         <p>The reply can carry <code>[MOTION id]</code> cues. Each one fires at the audio time of the character where it sits, so a wave lands on the right word.</p>
       </div></details>
     </div>
@@ -549,7 +556,7 @@
           <g class="pop" style="--d:300"><rect class="box" x="64" y="34" width="52" height="26" rx="7"/><text x="90" y="51" font-size="11" text-anchor="middle">2</text></g>
           <g class="pop" style="--d:500"><rect class="box" x="120" y="34" width="52" height="26" rx="7"/><text x="146" y="51" font-size="11" text-anchor="middle">3</text></g>
           <text class="t2" x="8" y="94" font-size="11.5">voice speaks</text>
-          <g class="pop" style="--d:700"><rect class="accf" x="60" y="102" width="52" height="26" rx="7"/><text x="86" y="119" font-size="11" text-anchor="middle" style="fill:#fff">1</text></g>
+          <g class="pop" style="--d:700"><rect class="accf" x="60" y="102" width="52" height="26" rx="7"/><text x="86" y="119" font-size="11" text-anchor="middle" style="fill:var(--char)">1</text></g>
           <g class="pop" style="--d:900"><rect class="accs" x="116" y="102" width="52" height="26" rx="7"/><text class="ta" x="142" y="119" font-size="11" text-anchor="middle">2</text></g>
           <g class="pop" style="--d:1100"><rect class="accs" x="172" y="102" width="52" height="26" rx="7"/><text class="ta" x="198" y="119" font-size="11" text-anchor="middle">3</text></g>
           <path class="ln2" d="M60 64v34" style="stroke-dasharray:2 3"/>
@@ -592,9 +599,9 @@
           <g class="pop" style="--d:300"><rect class="box" x="60" y="34" width="52" height="26" rx="7"/><text x="86" y="51" font-size="11" text-anchor="middle">2</text></g>
           <g class="pop" style="--d:500"><rect class="box" x="116" y="34" width="52" height="26" rx="7"/><text x="142" y="51" font-size="11" text-anchor="middle">3</text></g>
           <text class="t2" x="8" y="94" font-size="11.5">play</text>
-          <g class="pop" style="--d:700"><rect class="accf" x="56" y="102" width="56" height="26" rx="7"/><text x="84" y="119" font-size="11" text-anchor="middle" style="fill:#fff">1</text></g>
-          <g class="pop" style="--d:900"><rect class="accf" x="112" y="102" width="56" height="26" rx="7"/><text x="140" y="119" font-size="11" text-anchor="middle" style="fill:#fff">2</text></g>
-          <g class="pop" style="--d:1100"><rect class="accf" x="168" y="102" width="56" height="26" rx="7"/><text x="196" y="119" font-size="11" text-anchor="middle" style="fill:#fff">3</text></g>
+          <g class="pop" style="--d:700"><rect class="accf" x="56" y="102" width="56" height="26" rx="7"/><text x="84" y="119" font-size="11" text-anchor="middle" style="fill:var(--char)">1</text></g>
+          <g class="pop" style="--d:900"><rect class="accf" x="112" y="102" width="56" height="26" rx="7"/><text x="140" y="119" font-size="11" text-anchor="middle" style="fill:var(--char)">2</text></g>
+          <g class="pop" style="--d:1100"><rect class="accf" x="168" y="102" width="56" height="26" rx="7"/><text x="196" y="119" font-size="11" text-anchor="middle" style="fill:var(--char)">3</text></g>
         </svg>
         <h3>Fetch the next voice early</h3>
         <p>Audio for the next sentence downloads while this one plays, and clips are stitched with no gap.</p>
@@ -609,7 +616,7 @@
     <div>
       <h2>Navigate away. It keeps going.</h2>
       <p class="lede">On sites where every click loads a new page, Perxona carries the conversation and any unfinished steps across, then picks up where it stopped. No second greeting.</p>
-      <details class="hood"><summary>Under the hood</summary><div class="body">
+      <details class="hood"><summary class="btn ghost sm">Under the hood</summary><div class="body">
         <p>While active, the session (history, mic state, and the pending task) lives in <code>sessionStorage</code> for that site. It is saved before any navigation the agent starts, and on <code>pagehide</code>.</p>
         <p>On the next page, a session younger than 10 minutes restores itself and the model gets a note that the page loaded. The <b>End</b> button clears everything.</p>
       </div></details>
@@ -620,7 +627,7 @@
         <line class="ln2" x1="2" y1="52" x2="302" y2="52"/>
         <circle class="ln" cx="20" cy="36" r="4"/><circle class="ln" cx="34" cy="36" r="4"/>
         <text class="t2 m" x="60" y="40" font-size="11">/settings</text>
-        <g class="astep1"><circle class="accf done1" cx="26" cy="86" r="8"/><circle class="ln" cx="26" cy="86" r="8"/><path class="done1" d="M22 86l3 3 5-6" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><text x="44" y="91" font-size="13.5">Open billing</text></g>
+        <g class="astep1"><circle class="accf done1" cx="26" cy="86" r="8"/><circle class="ln" cx="26" cy="86" r="8"/><path class="done1" d="M22 86l3 3 5-6" fill="none" stroke="var(--char)" stroke-width="1.6" stroke-linecap="round"/><text x="44" y="91" font-size="13.5">Open billing</text></g>
         <g class="astep2"><circle class="ln" cx="26" cy="118" r="8"/><text x="44" y="123" font-size="13.5">Switch to annual</text></g>
       </g>
       <g class="avA"><g transform="translate(236,164) scale(.55)"><use href="#av"/></g></g>
@@ -629,7 +636,7 @@
         <line class="ln2" x1="418" y1="52" x2="718" y2="52"/>
         <circle class="ln" cx="436" cy="36" r="4"/><circle class="ln" cx="450" cy="36" r="4"/>
         <text class="t2 m" x="476" y="40" font-size="11">/billing</text>
-        <g class="bstep2"><circle class="ln" cx="442" cy="86" r="8"/><circle class="accf done2" cx="442" cy="86" r="8"/><path class="done2" d="M438 86l3 3 5-6" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><text x="460" y="91" font-size="13.5">Switch to annual</text></g>
+        <g class="bstep2"><circle class="ln" cx="442" cy="86" r="8"/><circle class="accf done2" cx="442" cy="86" r="8"/><path class="done2" d="M438 86l3 3 5-6" fill="none" stroke="var(--char)" stroke-width="1.6" stroke-linecap="round"/><text x="460" y="91" font-size="13.5">Switch to annual</text></g>
       </g>
       <g class="avB"><g transform="translate(652,164) scale(.55)"><use href="#av"/></g></g>
       <path class="arrow hop" d="M312 130h96" style="stroke-width:1.4"/>
@@ -649,7 +656,7 @@
     <div>
       <h2>No setup. Really.</h2>
       <p class="lede">One script tag. When it loads, it looks for a saved map of your site. If there isn&#8217;t one, it scans the page it&#8217;s on, without clicking anything.</p>
-      <details class="hood"><summary>Under the hood</summary><div class="body">
+      <details class="hood"><summary class="btn ghost sm">Under the hood</summary><div class="body">
         <p>First hit wins, and the source is logged. A saved map is merged with any control the live page has that the map lacks. After a route change the page is scanned again.</p>
       </div></details>
     </div>
@@ -718,8 +725,8 @@
     <h2 style="margin-top:14px;font-size:clamp(2.6rem,7vw,5.6rem)">Try it.</h2>
     <p class="lede">Ask the demo site to find something buried. Or point the builder at your own.</p>
     <div class="cta">
-      <a class="btn primary" href="/demo/">Open the demo</a>
-      <a class="btn" href="/">Open the builder</a>
+      <a class="btn big" href="/demo/">Open the demo</a>
+      <a class="btn ghost big" href="/">Open the builder</a>
     </div>
   </div>
 </section>

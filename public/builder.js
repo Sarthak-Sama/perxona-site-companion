@@ -77,9 +77,7 @@ function getViz() {
 }
 const vz = (fn, ...args) => { try { const v = getViz(); if (v && typeof v[fn] === 'function') v[fn](...args); } catch (e) { console.warn('ScanViz', fn, e); } };
 const vizStats = (m) => ({
-  views: m.views?.length || 0,
   controls: m.controls.length,
-  hidden: m.controls.filter((c) => (c.revealPath || []).length).length,
   danger: m.controls.filter((c) => c.danger).length,
 });
 
@@ -118,9 +116,8 @@ const scan = {
   reveal(m) {
     vz('reveal', m);
     railSet('views', 'done');
-    const n = m.controls.filter((c) => c.role !== 'link').length;
     $('stage').dataset.phase = 'reveal'; beam(false);
-    stageSay(`Found ${m.views?.length ? `${plural(m.views.length, 'view')} and ` : ''}${plural(n, 'control')}.`);
+    stageSay(`Found ${m.views?.length ? `${plural(m.views.length, 'view')} and ` : ''}${plural(m.controls.length, 'control')}.`);
   },
   settle(p) { railSet(p, 'done'); $('stage').dataset.phase = 'reveal'; beam(false); },
   done(m) {
@@ -355,9 +352,10 @@ $('tree').addEventListener('change', (e) => {
 
 function describe(m, pages) {
   const views = m.views?.length || 0;
-  const n = m.controls.filter(shown).length;
+  const controls = m.controls.length;
+  const links = controls - m.controls.filter(shown).length;
   const routes = m.routes.length;
-  return `Found ${views ? `${plural(views, 'view')} and ` : ''}${plural(n, 'control')} across ${plural(routes, 'route')}${pages ? ` (${plural(pages, 'page')} fetched)` : ''}.`;
+  return `Found ${views ? `${plural(views, 'view')} and ` : ''}${plural(controls, 'control')}${links ? ` (including ${plural(links, 'link')})` : ''} across ${plural(routes, 'route')}${pages ? ` (${plural(pages, 'page')} fetched)` : ''}.`;
 }
 
 // ---- Enrich with AI (POST /api/enrich adds intent keywords, descriptions and example tasks; CONTRACT §7) ----

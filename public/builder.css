@@ -21,22 +21,6 @@ code { font-family: var(--mono); font-size: 0.88em; background: var(--field); bo
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
 [hidden] { display: none !important; }
 
-/* ---------- Buttons: chunky, pressable ---------- */
-.btn {
-  --bg: var(--sun); --fg: #101a3a;
-  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 44px; padding: 0 20px; border-radius: 999px;
-  border: 2px solid var(--edge); background: var(--bg); color: var(--fg);
-  font: 600 15px/1 var(--font); cursor: pointer; white-space: nowrap; text-decoration: none;
-  box-shadow: 0 var(--press) 0 var(--shadow);
-  transition: transform 0.12s var(--ease), box-shadow 0.12s var(--ease), background 0.2s;
-}
-.btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 calc(var(--press) + 2px) 0 var(--shadow); }
-.btn:active:not(:disabled) { transform: translateY(var(--press)); box-shadow: 0 0 0 var(--shadow); transition-duration: 0.05s; }
-.btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.btn.ghost { --bg: var(--card); --fg: var(--ink); }
-.btn.sm { min-height: 34px; padding: 0 14px; font-size: 13px; --press: 3px; }
-.btn.big { min-height: 56px; padding: 0 26px; font: 700 16px/1 var(--display); letter-spacing: -0.01em; }
 .btn.wide { width: 100%; }
 .spin { display: none; width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; animation: spin 0.7s linear infinite; }
 .busy > .spin { display: inline-block; }
@@ -192,8 +176,9 @@ textarea { min-height: 120px; padding: 12px 14px; font: 13px/1.5 var(--mono); re
 /* Stage */
 .stage { position: relative; min-height: 340px; border-radius: var(--r-lg); background: var(--stage); color: var(--stage-fg); overflow: hidden; border: 2px solid var(--edge);
   background-image: linear-gradient(rgba(234,240,250,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(234,240,250,.05) 1px, transparent 1px); background-size: 28px 28px; }
-#scan-viz { position: absolute; inset: 0; }
-#scan-viz.mounted + .stage-idle { display: none; }
+#scan-viz.scanviz { border: 0; border-radius: 0; box-shadow: none; }
+#scan-viz.mounted + .stage-idle,
+.stage:has(#scan-viz.mounted) + .rail { display: none; }
 .stage-idle { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; text-align: center; padding: 24px; }
 .stage-blob { width: 110px; height: 110px; animation: float 3.2s ease-in-out infinite; }
 .stage-idle p { margin: 0; font: 500 15px/1.4 var(--display); letter-spacing: -0.01em; color: var(--stage-fg); max-width: 34ch; }
@@ -349,7 +334,7 @@ pre.snippet { margin: 0; padding: 18px; font: 13.5px/1.7 var(--mono); white-spac
 pre.snippet .t { color: #ff8fa3; } pre.snippet .a { color: #ffc83d; } pre.snippet .v { color: #7ee2b8; }
 @keyframes typeIn { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 #copy .ico-ok { display: none; }
-#copy.copied { --bg: var(--mint); --fg: #fff; animation: pop 0.4s var(--spring); }
+#copy.copied { --btn-bg: var(--mint); --btn-fg: var(--char); animation: pop 0.4s var(--spring); }
 #copy.copied .ico-ok { display: block; } #copy.copied .ico-copy { display: none; }
 @keyframes pop { 40% { scale: 1.15; } }
 .confetti { position: fixed; width: 10px; height: 10px; border-radius: 3px; pointer-events: none; z-index: 50; animation: fly 0.8s var(--ease) forwards; }

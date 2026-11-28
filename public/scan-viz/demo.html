@@ -4,43 +4,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scan visualizer</title>
+<link rel="icon" href="/assets/blob.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/theme.css">
 <link rel="stylesheet" href="./scan-viz.css">
 <style>
-  :root {
-    --bg: #FBFBFD; --ink: #1D1D1F; --ink-2: #6E6E73; --hair: rgba(0,0,0,.12); --field: #FFFFFF; --btn: rgba(0,0,0,.05);
-    color-scheme: light;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) { --bg: #000000; --ink: #F5F5F7; --ink-2: #A1A1A6; --hair: rgba(255,255,255,.16); --field: #1C1C1E; --btn: rgba(255,255,255,.08); color-scheme: dark; }
-  }
-  :root[data-theme="dark"] { --bg: #000000; --ink: #F5F5F7; --ink-2: #A1A1A6; --hair: rgba(255,255,255,.16); --field: #1C1C1E; --btn: rgba(255,255,255,.08); color-scheme: dark; }
   * { box-sizing: border-box; }
   body {
-    margin: 0; background: var(--bg); color: var(--ink);
-    font: 400 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Helvetica Neue", sans-serif;
-    -webkit-font-smoothing: antialiased;
+    margin: 0;
+    background: var(--paper) radial-gradient(var(--line) 1.2px, transparent 1.2px) 0 0 / 22px 22px;
+    color: var(--ink);
+    font: var(--fs-md)/var(--lh-body) var(--font);
   }
   main { max-width: 1040px; margin: 0 auto; padding: 56px 24px 64px; }
-  h1 { font: 600 32px/1.1 -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif; letter-spacing: -.025em; margin: 0 0 8px; }
+  h1 { font: 700 var(--fs-2xl)/var(--lh-tight) var(--display); letter-spacing: var(--track-display); margin: 0 0 8px; }
   .lede { color: var(--ink-2); margin: 0 0 28px; max-width: 56ch; }
-  form { display: flex; gap: 10px; margin-bottom: 20px; }
+  form { display: flex; align-items: center; gap: 10px; margin-bottom: 24px; }
   input {
-    flex: 1; min-width: 0; height: 44px; padding: 0 16px; border-radius: 12px; border: .5px solid var(--hair);
-    background: var(--field); color: var(--ink); font: inherit; font-size: 16px;
+    flex: 1; min-width: 0; min-height: 44px; padding: 0 16px;
+    border-radius: var(--r-md); border: var(--border);
+    background: var(--field); color: var(--ink); font: inherit;
   }
-  input:focus-visible, button:focus-visible { outline: 3px solid color-mix(in srgb, #0A84FF 45%, transparent); outline-offset: 1px; }
-  button {
-    height: 44px; padding: 0 18px; border-radius: 12px; border: 0; font: 500 15px/1 inherit; font-family: inherit;
-    background: var(--btn); color: var(--ink); cursor: pointer;
-  }
-  button.primary { background: #0A84FF; color: #fff; }
-  .tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
-  .tools button { height: 34px; padding: 0 14px; font-size: 13px; border-radius: 10px; }
-  .tools button[aria-pressed="true"] { background: color-mix(in srgb, #0A84FF 16%, transparent); color: #0A84FF; }
-  @media (max-width: 520px) {
-    main { padding: 32px 16px 48px; }
-    h1 { font-size: 26px; }
-  }
+  :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+  .tools { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+  .tools button[aria-pressed="true"] { --btn-bg: var(--sun); --btn-fg: var(--char); }
+  @media (max-width: 520px) { main { padding: 32px 16px 48px; } }
 </style>
 </head>
 <body>
@@ -49,14 +36,14 @@
   <p class="lede">We open every page, click into its tabs, accordions and dialogs, and build a map the assistant can use to find its way around.</p>
   <form id="f">
     <input id="u" type="url" value="https://kumo.example/app" aria-label="Site address" required>
-    <button class="primary" type="submit">Scan</button>
+    <button class="btn" type="submit">Scan</button>
   </form>
   <div id="viz"></div>
   <div class="tools" role="group" aria-label="Demo controls">
-    <button id="replay" type="button">Replay</button>
-    <button id="err" type="button">Show an error</button>
-    <button id="rm" type="button" aria-pressed="false">Reduced motion</button>
-    <button id="theme" type="button">Theme: auto</button>
+    <button id="replay" class="btn ghost sm" type="button">Replay</button>
+    <button id="err" class="btn ghost sm" type="button">Show an error</button>
+    <button id="rm" class="btn ghost sm" type="button" aria-pressed="false">Reduced motion</button>
+    <button id="theme" class="btn ghost sm" type="button">Theme: auto</button>
   </div>
 </main>
 <script src="./scan-viz.js"></script>
@@ -93,12 +80,7 @@
       await wait(3800); if (!alive()) return;
       viz.phase('save');
       await wait(2400); if (!alive()) return;
-      var c = m.controls || [], v = m.views || [];
-      viz.done({
-        views: v.length, controls: c.length,
-        hidden: v.filter(function (x) { return /^(tab|accordion|dialog|drawer|menu)$/.test(x.kind); }).length,
-        danger: c.filter(function (x) { return x.danger; }).length
-      });
+      viz.done();
     }
     window.scanDemo = scan;
 

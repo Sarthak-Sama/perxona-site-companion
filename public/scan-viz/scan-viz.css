@@ -1,62 +1,25 @@
-/* ScanViz: animated explainer for "how we scan your site".
-   Palette: adopts the host's CSS vars --scanviz-accent, --scanviz-bg, --scanviz-fg, --scanviz-muted
-   (set on the container or any ancestor); everything else is mixed from those four.
-   Theme: follows prefers-color-scheme; force with data-theme="light|dark" on .scanviz or an ancestor.
-   Motion: honours prefers-reduced-motion (crossfades only), or ScanViz.mount(el, {reducedMotion: true}). */
-
+/* ScanViz uses the shared x-ray stage. Hosts can override the --scanviz-* palette. */
 .scanviz {
-  --sv-accent: var(--scanviz-accent, #0A84FF);
-  --sv-card: var(--scanviz-bg, #FFFFFF);
-  --sv-ink: var(--scanviz-fg, #1D1D1F);
-  --sv-ink-2: var(--scanviz-muted, #6E6E73);
-  --sv-danger: var(--scanviz-danger, #E0533D);
-  --sv-lift: 0%;           /* how much lighter raised surfaces are (dark mode) */
-  --sv-shadow-a: .16;
-  --sv-on-accent: #FFFFFF;
-  --sv-out: cubic-bezier(.22, 1, .36, 1);
-  --sv-spring: cubic-bezier(.34, 1.4, .64, 1);
-  --sv-boing: cubic-bezier(.3, 1.9, .5, 1);
-  --sv-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro", system-ui, "Helvetica Neue", "Segoe UI", Roboto, sans-serif;
-  --sv-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro", system-ui, "Helvetica Neue", "Segoe UI", Roboto, sans-serif;
-  color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  .scanviz {
-    --sv-card: var(--scanviz-bg, #1C1C1E);
-    --sv-ink: var(--scanviz-fg, #F5F5F7);
-    --sv-ink-2: var(--scanviz-muted, #A1A1A6);
-    --sv-danger: var(--scanviz-danger, #FF7461);
-    --sv-lift: 7%; --sv-shadow-a: .6;
-    color-scheme: dark;
-  }
-}
-[data-theme="light"] .scanviz, .scanviz[data-theme="light"] {
-  --sv-card: var(--scanviz-bg, #FFFFFF);
-  --sv-ink: var(--scanviz-fg, #1D1D1F);
-  --sv-ink-2: var(--scanviz-muted, #6E6E73);
-  --sv-danger: var(--scanviz-danger, #E0533D);
-  --sv-lift: 0%; --sv-shadow-a: .16;
-  color-scheme: light;
-}
-[data-theme="dark"] .scanviz, .scanviz[data-theme="dark"] {
-  --sv-card: var(--scanviz-bg, #1C1C1E);
-  --sv-ink: var(--scanviz-fg, #F5F5F7);
-  --sv-ink-2: var(--scanviz-muted, #A1A1A6);
-  --sv-danger: var(--scanviz-danger, #FF7461);
-  --sv-lift: 7%; --sv-shadow-a: .6;
+  --sv-accent: var(--scanviz-accent, #ffc83d);
+  --sv-card: var(--scanviz-bg, #101a3a);
+  --sv-ink: var(--scanviz-fg, #eaf0fa);
+  --sv-ink-2: var(--scanviz-muted, #8c9ac4);
+  --sv-danger: var(--scanviz-danger, #ff6a4d);
+  --sv-success: var(--scanviz-success, #34d399);
+  --sv-on-accent: var(--scanviz-on-accent, #101a3a);
+  --sv-out: var(--ease, cubic-bezier(.22, 1, .36, 1));
+  --sv-spring: var(--spring, cubic-bezier(.34, 1.56, .64, 1));
+  --sv-font: var(--font, system-ui, sans-serif);
+  --sv-display: var(--display, system-ui, sans-serif);
+  --sv-stage: var(--sv-card);
+  --sv-surface: color-mix(in srgb, var(--sv-ink) 9%, var(--sv-card));
+  --sv-ink-3: var(--sv-ink-2);
+  --sv-hair: color-mix(in srgb, var(--sv-ink) 12%, transparent);
+  --sv-hair-2: color-mix(in srgb, var(--sv-ink) 27%, transparent);
+  --sv-fill: color-mix(in srgb, var(--sv-ink) 10%, transparent);
+  --sv-fill-2: color-mix(in srgb, var(--sv-ink) 19%, transparent);
+  --sv-shadow: var(--shadow, #040818);
   color-scheme: dark;
-}
-/* derived tokens (re-evaluated on every element, so they follow the four inputs above) */
-.scanviz, .scanviz * {
-  --sv-stage: color-mix(in srgb, var(--sv-ink) 4%, var(--sv-card));
-  --sv-surface: color-mix(in srgb, var(--sv-ink) var(--sv-lift), var(--sv-card));
-  --sv-ink-3: color-mix(in srgb, var(--sv-ink-2) 55%, var(--sv-card));
-  --sv-hair: color-mix(in srgb, var(--sv-ink) 9%, transparent);
-  --sv-hair-2: color-mix(in srgb, var(--sv-ink) 18%, transparent);
-  --sv-fill: color-mix(in srgb, var(--sv-ink) 7%, transparent);
-  --sv-fill-2: color-mix(in srgb, var(--sv-ink) 13%, transparent);
-  --sv-shadow: rgb(0 0 0 / var(--sv-shadow-a));
-  --sv-card-shadow: 0 0 0 .5px var(--sv-hair), 0 18px 48px -24px rgb(0 0 0 / calc(var(--sv-shadow-a) * 1.4));
 }
 
 /* ---------- shell ---------- */
@@ -68,8 +31,9 @@
   box-sizing: border-box;
   container-type: inline-size;
   background: var(--sv-card);
-  border-radius: 22px;
-  box-shadow: var(--sv-card-shadow);
+  border: var(--border, 2px solid #101a3a);
+  border-radius: var(--r-lg, 20px);
+  box-shadow: var(--sh-3, 0 8px 0 #040818);
   overflow: hidden;
   font-family: var(--sv-font);
   color: var(--sv-ink);
@@ -84,6 +48,10 @@
   grid-template-columns: minmax(0, .82fr) minmax(0, 1.5fr);
   height: clamp(330px, 40cqi, 430px);
   background: var(--sv-stage);
+  --grid-line: color-mix(in srgb, var(--sv-ink) 5%, transparent);
+  background-image: linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 28px 28px;
   transition: opacity .5s ease, filter .5s ease;
 }
 .sv-pane { position: relative; min-width: 0; min-height: 0; }
@@ -105,7 +73,7 @@
 .scanviz[data-phase="enrich"] .sv-wf, .scanviz[data-phase="save"] .sv-wf { opacity: .45; }
 
 .wf-shadow { fill: var(--sv-shadow); opacity: .55; }
-.wf-win { fill: var(--sv-surface); stroke: var(--sv-hair-2); stroke-width: .6; }
+.wf-win { fill: var(--sv-surface); stroke: var(--sv-hair-2); stroke-width: 1.5; }
 .wf-chrome { fill: var(--sv-stage); opacity: .7; }
 .wf-sep { stroke: var(--sv-hair); stroke-width: .6; }
 .wf-tl { fill: var(--sv-fill-2); }
@@ -196,8 +164,9 @@
 .sv-saved {
   position: absolute; right: 16px; top: 15px; display: inline-flex; align-items: center; gap: 5px;
   padding: 5px 10px 5px 7px; border-radius: 999px;
-  font: 500 11.5px/1 var(--sv-font); color: var(--sv-accent);
-  background: color-mix(in srgb, var(--sv-accent) 11%, transparent);
+  font: 500 11.5px/1 var(--sv-font); color: var(--sv-success);
+  border: 1px solid currentColor;
+  background: color-mix(in srgb, var(--sv-success) 12%, var(--sv-card));
   opacity: 0; transform: translateY(-4px) scale(.96); transition: opacity .4s ease, transform .6s var(--sv-spring);
   pointer-events: none;
 }
@@ -262,6 +231,7 @@
 .sv-steps li::before { background: var(--sv-hair-2); }
 .sv-steps li::after { background: var(--sv-accent); transform: scaleX(0); transform-origin: left center; transition: transform .6s var(--sv-out); }
 .sv-steps li.is-done::after, .sv-steps li.is-active::after, .sv-steps li.is-skipped::after, .sv-steps li.is-error::after { transform: scaleX(1); }
+.sv-steps li.is-done::after { background: var(--sv-success); }
 .sv-steps li.is-error::after { background: var(--sv-danger); }
 .sv-sdot {
   position: relative; z-index: 1; width: 16px; height: 16px; border-radius: 50%;
@@ -271,7 +241,7 @@
 .sv-sdot svg { width: 10px; height: 10px; }
 .sv-sdot path { fill: none; stroke: var(--sv-on-accent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 14; stroke-dashoffset: 14; transition: stroke-dashoffset .4s var(--sv-out) .1s; }
 .sv-sdot .xx { display: none; }
-.sv-steps li.is-done .sv-sdot { background: var(--sv-accent); box-shadow: none; }
+.sv-steps li.is-done .sv-sdot { background: var(--sv-success); box-shadow: none; }
 .sv-steps li.is-done .sv-sdot .ck { stroke-dashoffset: 0; }
 .sv-steps li.is-skipped .sv-sdot::after { content: ""; width: 6px; height: 1px; background: var(--sv-ink-3); }
 .sv-steps li.is-active .sv-sdot { box-shadow: inset 0 0 0 1.25px var(--sv-accent); }
@@ -315,11 +285,12 @@
 
 @container (max-width: 640px) {
   .sv-foot { padding: 16px 16px 18px; }
-  .sv-slbl { display: none; }
+  .sv-slbl { font-size: 10px; }
   .sv-steps { max-width: 260px; }
   .sv-caption { font-size: 14px; }
   .sv-readout { min-height: 56px; }
-  .sv-c { padding: 0 10px; }
+  .sv-counters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .sv-c { padding: 0 4px; text-align: center; }
   .sv-c dd { font-size: 22px; }
   .sv-c dt { font-size: 10.5px; }
   .sv-meta { left: 18px; right: 130px; }
@@ -339,9 +310,9 @@
 /* ---------- playful touches ---------- */
 .scanviz[data-state="idle"]:not(.sv-reduced) .sv-wf { animation: sv-float 4.5s ease-in-out infinite; }
 @keyframes sv-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
-.wf-blk { transform: translateY(0); transition: opacity .35s ease calc(var(--i) * 150ms + 120ms), transform .7s var(--sv-boing) calc(var(--i) * 150ms + 120ms); }
+.wf-blk { transform: translateY(0); transition: opacity .35s ease calc(var(--i) * 150ms + 120ms), transform .7s var(--sv-spring) calc(var(--i) * 150ms + 120ms); }
 .scanviz:not([data-state="idle"]):not([data-loaded]) .wf-blk { transform: translateY(-9px); }
-.wf-tag { transform-box: fill-box; transform-origin: center; transform: scale(.94); transition: opacity .25s ease, transform .55s var(--sv-boing); }
+.wf-tag { transform-box: fill-box; transform-origin: center; transform: scale(.94); transition: opacity .25s ease, transform .55s var(--sv-spring); }
 .scanviz[data-phase="parse"] .wf-tag { transform: scale(1); transition-delay: calc(var(--i) * 220ms + 80ms); }
 .wf-cursor { opacity: 0; pointer-events: none; }
 .wf-arrow { fill: var(--sv-ink); stroke: var(--sv-card); stroke-width: 1.2; stroke-linejoin: round; transform-box: fill-box; transform-origin: 0 0; }
@@ -350,9 +321,9 @@
 .sv-edge.is-fresh { stroke: var(--sv-accent); stroke-width: 1.4; transition: none; }
 .sv-spark { fill: var(--sv-accent); opacity: 0; transform-box: fill-box; transform-origin: center; }
 .sv-spark.is-alt { fill: var(--sv-danger); }
-.sv-steps li.is-done .sv-sdot { animation: sv-pop .5s var(--sv-boing); }
+.sv-steps li.is-done .sv-sdot { animation: sv-pop .5s var(--sv-spring); }
 @keyframes sv-pop { 0% { transform: scale(.6); } 100% { transform: scale(1); } }
-.scanviz[data-state="done"] .sv-c dd { animation: sv-pop .7s var(--sv-boing) both; }
+.scanviz[data-state="done"] .sv-c dd { animation: sv-pop .7s var(--sv-spring) both; }
 .scanviz[data-state="done"] .sv-c:nth-child(2) dd { animation-delay: .08s; }
 .scanviz[data-state="done"] .sv-c:nth-child(3) dd { animation-delay: .16s; }
 .scanviz[data-state="done"] .sv-c:nth-child(4) dd { animation-delay: .24s; }

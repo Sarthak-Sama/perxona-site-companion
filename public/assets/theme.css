@@ -37,6 +37,8 @@
   --scanviz-fg: var(--stage-fg);
   --scanviz-muted: var(--stage-muted);
   --scanviz-danger: var(--coral);
+  --scanviz-success: var(--mint);
+  --scanviz-on-accent: var(--char);
 
   /* type scale */
   --fs-xs: 12px; --fs-sm: 14px; --fs-md: 16px; --fs-lg: 19px; --fs-xl: 22px; --fs-2xl: clamp(28px, 3.6vw, 44px); --fs-hero: clamp(36px, 5.2vw, 68px);
@@ -102,3 +104,23 @@
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
 
+/* ---------- Buttons: chunky, pressable ---------- */
+.btn {
+  --btn-bg: var(--sun); --btn-fg: var(--char);
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 0 20px; border-radius: 999px;
+  border: 2px solid var(--edge); background: var(--btn-bg); color: var(--btn-fg);
+  font: 600 15px/1 var(--font); cursor: pointer; white-space: nowrap; text-decoration: none;
+  box-shadow: 0 var(--press) 0 var(--shadow);
+  transition: transform 0.12s var(--ease), box-shadow 0.12s var(--ease), background 0.2s;
+}
+.btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 calc(var(--press) + 2px) 0 var(--shadow); }
+.btn:active:not(:disabled) { transform: translateY(var(--press)); box-shadow: 0 0 0 var(--shadow); transition-duration: 0.05s; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn.ghost { --btn-bg: var(--card); --btn-fg: var(--ink); }
+.btn.sm { min-height: 34px; padding: 0 14px; font-size: 13px; --press: 3px; }
+.btn.big { min-height: 56px; padding: 0 26px; font: 700 16px/1 var(--display); letter-spacing: -0.01em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn { transition: none; }
+}
