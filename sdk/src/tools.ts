@@ -3,7 +3,8 @@ import { state, sleep, clean } from './state';
 import { snapshot, labelOf, idOf, mainRoot, currentRoute, isVisible } from './dom/snapshot';
 import { resolve, resolveRegion, search, searchViews, controlById } from './dom/resolve';
 import { findView, topViews, childViews, controlsOfView, viewOfControl } from './dom/views';
-import { reveal, navigate } from './dom/reveal';
+import { reveal, navigate, samePath } from './dom/reveal';
+import * as session from './session';
 import { act as doAct } from './dom/act';
 import { spotlight, confirmChip, dismissChip } from './dom/spotlight';
 import { isDanger, hasFreshYes, requestConfirmation, consumeYes, noteUserYes, noteUserNo } from './dom/guard';
@@ -67,12 +68,28 @@ const briefView = (v: View) => ({ id: v.id, kind: v.kind, title: v.title, ...(v.
 
 type Step = { target: string; action: ActAction; value?: string; confirmed?: boolean };
 
-async function actCore({ target, action, value, confirmed }: Step, pace = 600): Promise<string> {
+/** A manifest control that lives on another full page (path route): where to navigate to reach it. */
+function onOtherPage(target: string): string | null {
+  const best = search(target)[0];
+  const c = controlById(target) ?? (best && best.score >= 1.5 ? controlById(best.id) : undefined);
+  return c && c.route.startsWith('/') && !samePath(c.route) ? c.route : null;
+}
+
+const navigatedOut = (route: string) => out({ ok: true, navigated: route, note: 'full page navigation started' });
+
+/** `remaining`: steps not done yet, handed back to the model by the next page (multi-page sites). */
+async function actCore({ target, action, value, confirmed }: Step, pace = 600, remaining?: Step[]): Promise<string> {
   const c = controlById(target);
   if (c?.recipe?.length && action === 'click') return tools.run_recipe({ id: c.id, confirmed });
   let el = resolve(target);
-  if (!el) return notFound(target);
+  if (!el) {
+    const route = onOtherPage(target);
+    if (!route) return notFound(target);
+    await navigate(route, { remaining: remaining ?? [{ target, action, value }] });
+    return navigatedOut(route);
+  }
   const opened = await reveal(el);
+  if (session.navigatingTo()) return navigatedOut(session.navigatingTo());
   if (action !== 'highlight' && !isVisible(el)) {
     // ARIA reveal didn't work: replay the recorded opener path of the control's view.
     const ctl = c ?? controlById(el.getAttribute('data-op') ?? '');
@@ -120,7 +137,7 @@ export const tools = {
     }
     const r = resolveRoute(route);
     const ok = await navigate(r);
-    if (!ok) return out({ ok: true, note: 'full page navigation started' });
+    if (!ok) return navigatedOut(r);
     return out({ ok: currentRoute() === r || !r.startsWith('#'), ...snapshot({ limit: 30, includeHidden: false }) });
   },
 
@@ -138,7 +155,8 @@ export const tools = {
       const st = list[i];
       if (!st?.target || !st.action) return out({ ok: false, done, failed: { index: i, error: 'step needs target and action' }, remaining: list.slice(i + 1) });
       let r: any;
-      try { r = JSON.parse(await actCore(st, i === 0 ? 300 : 150)); } catch (e) { r = { ok: false, error: (e as Error).message }; }
+      try { r = JSON.parse(await actCore(st, i === 0 ? 300 : 150, list.slice(i))); } catch (e) { r = { ok: false, error: (e as Error).message }; }
+      if (r.navigated) return out({ ok: true, navigated: r.navigated, done, remaining: list.slice(i) }); // page unloads; the next page hands this back
       if (r.status === 'NEEDS_CONFIRMATION') {
         return out({ status: 'NEEDS_CONFIRMATION', done, pending: { index: i, label: r.label }, remaining: list.slice(i),
           message: `Step ${i + 1} ("${r.label}") is destructive. Ask the user to confirm out loud; after they say yes call do_steps again with "remaining" as steps (the first step then goes through).` });

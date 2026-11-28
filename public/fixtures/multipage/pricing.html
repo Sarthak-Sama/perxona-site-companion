@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Acme - Pricing</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:0 auto;padding:24px;color:#1b1a2e}
+nav{display:flex;gap:16px;margin-bottom:24px} nav a[aria-current]{font-weight:700}
+[role=radiogroup]{display:inline-flex;border:1px solid #bbb;border-radius:8px;overflow:hidden}
+[role=radio]{padding:8px 18px;border:0;background:#fff;cursor:pointer;font:inherit}
+[role=radio][aria-checked=true]{background:#7c5cff;color:#fff}
+.price{font-size:32px;margin:16px 0}
+button[data-danger]{padding:10px 18px;border-radius:8px;border:0;background:#1b1a2e;color:#fff;font:inherit;cursor:pointer}
+</style>
+</head>
+<body>
+<nav><a href="index.html">Home</a><a href="pricing.html" aria-current="page">Pricing</a><a href="account.html">Account</a></nav>
+<h1>Pricing</h1>
+<div role="radiogroup" aria-label="Billing period">
+  <button role="radio" aria-checked="true" data-op="billing-monthly">Monthly</button>
+  <button role="radio" aria-checked="false" data-op="billing-annual">Annual</button>
+</div>
+<div class="price" id="price">$12 / month</div>
+<button data-op="confirm-plan" data-danger id="confirm">Confirm plan</button>
+<p id="status" role="status" aria-live="polite"></p>
+<script src="/sdk/operator.js" data-manifest-inline='{"site":"Acme Multipage","routes":[{"route":"/fixtures/multipage/index.html","title":"Home"},{"route":"/fixtures/multipage/pricing.html","title":"Pricing"},{"route":"/fixtures/multipage/account.html","title":"Account"}],"controls":[{"id":"billing-monthly","label":"Monthly","route":"/fixtures/multipage/pricing.html","selector":"[data-op=\"billing-monthly\"]","revealPath":[],"role":"radio"},{"id":"billing-annual","label":"Annual","route":"/fixtures/multipage/pricing.html","selector":"[data-op=\"billing-annual\"]","revealPath":[],"role":"radio"},{"id":"confirm-plan","label":"Confirm plan","route":"/fixtures/multipage/pricing.html","selector":"[data-op=\"confirm-plan\"]","revealPath":[],"role":"button","danger":true}]}' async></script>
+<script>
+(function () {
+  var prices = { monthly: '$12 / month', annual: '$99 / year' };
+  var plan = 'monthly';
+  var radios = document.querySelectorAll('[role=radio]');
+  radios.forEach(function (r) {
+    r.addEventListener('click', function () {
+      plan = r.dataset.op === 'billing-annual' ? 'annual' : 'monthly';
+      radios.forEach(function (x) { x.setAttribute('aria-checked', String(x === r)); });
+      document.getElementById('price').textContent = prices[plan];
+    });
+  });
+  document.getElementById('confirm').addEventListener('click', function () {
+    try { localStorage.setItem('mp-plan', plan); } catch (e) {}
+    document.getElementById('status').textContent = 'Plan confirmed: ' + plan + ' (' + prices[plan] + ')';
+  });
+})();
+</script>
+</body>
+</html>

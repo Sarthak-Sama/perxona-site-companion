@@ -14,6 +14,7 @@ import * as dom from './dom/snapshot';
 import { resolve, search } from './dom/resolve';
 import { reveal } from './dom/reveal';
 import { explore } from './explore/explore';
+import * as session from './session';
 
 const script = (document.currentScript as HTMLScriptElement | null) ?? document.querySelector<HTMLScriptElement>('script[src*="operator.js"]');
 const ds: Record<string, string | undefined> = { ...(script?.dataset ?? {}) };
@@ -104,10 +105,11 @@ async function boot() {
       ui.caption(tts.stripCues(cleanCues(full)));
       tts.say(cleanCues(sentence));
     },
-    onDone: () => { clearTimeout(fillerTimer); setBusy(false); },
+    onDone: () => { clearTimeout(fillerTimer); setBusy(false); session.persist(); },
     onStatus: (s) => { if (s === 'connecting') ui.setState('connecting'); if (s === 'connected') ui.setState(stt.isOn() ? 'listening' : 'idle'); },
     onError: (e) => { clearTimeout(fillerTimer); setBusy(false); ui.activity(`⚠️ ${e}`); },
   });
+  session.bind(agent.sessionSource(() => stt.isOn()));
   hooks.onToolStart = (name, p) => { setBusy(true); ui.activity(TOOL_LABEL[name]?.(p ?? {}) ?? name); };
   hooks.onToolEnd = (n, res, params, ms) => { window.dispatchEvent(new CustomEvent('pxo:tool', { detail: { name: n, params, ms, res } })); if (res.includes('NEEDS_CONFIRMATION')) ui.activity('✋ Waiting for your OK'); };
   hooks.onChipConfirm = () => userSaid('Yes, confirmed. Go ahead.', true);
@@ -146,7 +148,7 @@ async function boot() {
       },
       onInterim: (t) => { if (!presenter.talking) ui.caption('…', t); agent.activity(); },
       onState: (on) => { ui.setMic(on || stt.isOn()); if (!busy && !presenter.talking) ui.setState(on ? 'listening' : 'idle'); presenter.setListening(on); },
-      onError: (e) => { ui.activity(`🎙 ${e}`); if (!stt.supported || e === 'not-allowed') ui.showTyping(); },
+      onError: (e) => { ui.activity(`🎙 ${e}`); if (!stt.supported || e === 'not-allowed') ui.showTyping(); if (e === 'not-allowed' && needTap) ui.showTap(tapContinue); },
     });
     ui.setMic(true);
   }
@@ -158,6 +160,7 @@ async function boot() {
 
   // --- start (user gesture) ------------------------------------------------
   let started = false;
+  let needTap = false; // resumed after a reload: audio/mic may still need a user gesture
   async function start() {
     if (started) return; started = true;
     ui.startOverlay.remove();
@@ -166,9 +169,33 @@ async function boot() {
     presenter.init(cfg).then((ok) => { state.log('[presenter] init', ok); if (ok) presenter.retryUnlock(); });
     if (voiceMode === 'eleven') tts.fetchTts('On it.').catch(() => {});
     startMic();
-    try { await agent.start(); } catch (e) { ui.activity(`⚠️ ${(e as Error).message}`); ui.setState('offline'); started = false; }
+    try { await agent.start(); session.activate(); } catch (e) { ui.activity(`⚠️ ${(e as Error).message}`); ui.setState('offline'); started = false; }
   }
   ui.startOverlay.querySelector('button')!.addEventListener('click', start);
+
+  // --- End: clear the saved session, stop mic/agent/speech, back to the start overlay ------------------------------
+  ui.endBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    session.clear(); stt.stop(); agent.reset(); tts.interrupt(); presenter.interrupt();
+    clearTimeout(fillerTimer); needTap = false; ui.hideTap(); ui.setMic(false); setBusy(false);
+    ui.caption('Session ended. Tap below to start again.'); ui.activity(''); ui.setState('offline'); ui.showStart(); started = false;
+  });
+
+  // --- resume after a full page load (multi-page sites, CONTRACT §8 continuity) ----------------------------------------
+  // The previous page left an active session: skip the overlay, restore history, don't greet again. Audio/mic may need a tap.
+  function tapContinue() { needTap = false; ui.hideTap(); presenter.tryUnlock(); if (saved?.mic && !stt.isOn()) startMic(); }
+  const saved = session.load();
+  if (saved) {
+    started = true; needTap = true;
+    ui.startOverlay.remove(); ui.setState('connecting');
+    agent.restore(saved.history);
+    session.activate();
+    presenter.init(cfg).then((ok) => ok && presenter.tryUnlock()).then((ok) => { if (!ok && needTap) ui.showTap(tapContinue); });
+    if (saved.mic) startMic();
+    ui.setState(stt.isOn() ? 'listening' : 'idle');
+    ui.caption('Welcome back.');
+    if (saved.pendingTask) { setBusy(true); agent.resume(saved.pendingTask, `${currentRoute()}, "${document.title}"`); }
+  }
   ui.input.addEventListener('focus', () => { if (!started) start(); });
 
   // --- explorer (?pxo-explore): crawl the live site, POST the ManifestV2, show its URL ------------------
