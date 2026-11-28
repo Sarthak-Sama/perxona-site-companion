@@ -5,14 +5,24 @@ Single source of truth. If code disagrees with this file, fix the code (or updat
 ## 1. Snippet / `data-*` attributes
 
 ```html
-<script src="https://<app>/sdk/operator.js"
+<script src="https://<app>/sdk/operator.js" async></script>
+```
+That is the whole zero-config install. Optional attributes:
+```html
   data-avatar="<perxona avatarId>"   data-scene="<perxona sceneId>"
   data-voice="<elevenlabs voiceId>"
-  data-manifest="https://<app>/m/<id>.json"    (or data-manifest-inline='{"…"}')
+  data-manifest="https://<app>/m/<id>.json"    (advanced: pin one manifest version; or data-manifest-inline='{"…"}')
   data-api="https://<app>"            (optional; defaults to the script's origin)
   data-voice-mode="eleven|perxona"    (optional; default from /api/config)
-  async></script>
 ```
+
+**Manifest resolution at boot** (`sdk/src/manifest.ts`; first hit wins, the source is logged as `[operator] manifest source: …` and exposed as `PerxonaOperator.manifestInfo`):
+1. `data-manifest-inline` (pinned).
+2. `data-manifest` URL (pinned). A failed fetch falls through.
+3. **Site map**: `GET ${API}/api/manifest?site=${location.origin}` (the latest manifest saved for this origin by the builder or the explorer; 404 = none). It is kept in `sessionStorage` per origin as an offline fallback. Controls the live page has but the stored map lacks (current route or site-wide only) are merged in memory under the current route's page view (`mergeLive` in `sdk/src/explore/passive.ts`); nothing is written back. After SPA navigation (`hashchange`/`popstate`) the page is re-scanned and merged again.
+4. **Passive scan** (`passiveScan()` in `sdk/src/explore/passive.ts`): a ManifestV2 built from the current DOM without clicking anything (data-route pages, tabpanels, aria-controls/aria-expanded panels, dialogs, details). Accumulated in `sessionStorage` across pages of the same origin.
+
+Pinned manifests (1, 2) are used as-is: no live merge.
 
 ## 2. Manifest schema (`Manifest`, keep < 8 KB serialized)
 
@@ -64,8 +74,11 @@ type RecipeStep = { action: 'click'|'toggle'|'fill'|'select'|'goto'|'wait'; targ
 | `POST /api/agent` | `{system: string (≤40 KB), messages: [{role:'user'\|'assistant'\|'tool',…}] (≤60)}` | `text/event-stream`: OpenAI `chat.completion.chunk` SSE proxied from the LLM (`delta.content`, `delta.tool_calls`), ends `data: [DONE]`. Replaces `GET /api/agent-session`. |
 | `GET /api/voices` | – | `{voices:[{voice_id,name,preview_url}]}` |
 | `GET /api/crawl?url=` | – | `{manifest, pages:n, bytes:n}` |
-| `POST /api/manifest` | `Manifest` | `{id, url}` |
+| `POST /api/manifest` | `Manifest` / `ManifestV2` | `{id, url}`, plus `{site, key, siteUrl, pointer}` when `site` is an http(s) URL |
 | `GET /api/manifest?id=` (`/m/:id.json`) | – | `Manifest` |
+| `GET /api/manifest?site=<origin>` (`/s/:key.json`) | – | the site's latest `Manifest`; `404` if none; `Cache-Control: public, max-age=60`; headers `X-Pxo-Updated`, `X-Pxo-Views`, `X-Pxo-Controls`, `X-Pxo-Generated-By`, `X-Pxo-Manifest-Id` |
+
+**Site-keyed storage.** `site` is the manifest's own `site` field. When it parses as an http(s) URL, `POST` also writes `sites/<key>/latest.json` (Blob, or `.data/sites/<key>/latest.json` locally) = `{id,url,updatedAt,generatedBy,views,controls}`, where `key` = first 16 hex of `sha256(origin)`. A `site` that is only a name (e.g. `"Nimbus Cloud"`) is stored by id only (pin it with `data-manifest`). `?pxo-explore` POSTs with `site: location.origin`, so the live map updates automatically (the dock shows "Site map updated: N views"). The builder's ingest/save does the same (its snippet omits `data-manifest` unless "pin" is ticked). There is no auth on `POST`: whoever can reach the API can replace an origin's live map.
 
 ## 5. SDK module boundaries (`sdk/src`)
 

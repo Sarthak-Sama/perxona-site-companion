@@ -94,18 +94,18 @@
     <div id="mode-explore" hidden>
       <p class="hint">The explorer runs inside your real, rendered site, so it sees client-rendered UI and pages behind your login. It clicks through tabs, accordions, menus and dialogs (never destructive buttons or submits).</p>
       <ol class="steps-help">
-        <li>Your site must already have the Perxona snippet installed (step 5). Generate it first with any manifest, and add it to your site.</li>
+        <li>Your site must already have the Perxona snippet installed (step 5). It needs no manifest: it scans the page itself until a site map exists.</li>
         <li>Sign in to your site if needed, then press <b>Open explorer</b>. It loads your site with <code>?pxo-explore</code>.</li>
-        <li>Wait about a minute. When it finishes, the manifest URL is printed in the assistant dock.</li>
-        <li>Paste that URL below and press <b>Load manifest</b>.</li>
+        <li>Wait about a minute. When the dock says <b>Site map updated</b>, it is already saved as the live site map for that origin.</li>
+        <li>Optionally press <b>Load site map</b> to review it here and mark destructive controls.</li>
       </ol>
       <div class="row">
         <div><label for="explore-url">Site URL (with snippet installed)</label><input id="explore-url" type="url" placeholder="https://your-app.com/"></div>
         <button id="explore-open" type="button">Open explorer</button>
       </div>
       <div class="row">
-        <div><label for="explore-manifest">Manifest URL printed by the explorer</label><input id="explore-manifest" type="url" placeholder="https://&lt;app&gt;/m/&lt;id&gt;.json"></div>
-        <button id="explore-load" type="button" class="ghost">Load manifest</button>
+        <div><label for="explore-manifest">Manifest URL <span class="pill">optional</span></label><input id="explore-manifest" type="url" placeholder="empty = the live site map for the URL above"></div>
+        <button id="explore-load" type="button" class="ghost">Load site map</button>
       </div>
       <div class="status" id="explore-status"></div>
     </div>
@@ -120,8 +120,11 @@
 
   <section class="step">
     <h2><span class="n">5</span> Install</h2>
-    <p class="hint">Paste this before <code>&lt;/body&gt;</code>. Add your domain to the Perxona publishable key's allowlist.</p>
-    <div class="row"><button id="generate">Generate snippet</button><button id="copy" class="ghost" disabled>Copy</button><button id="open-demo" class="ghost" disabled>Open in demo</button></div>
+    <p class="hint">Paste this before <code>&lt;/body&gt;</code>. Add your domain to the Perxona publishable key's allowlist. The snippet needs no manifest: it loads the live site map for your origin, or scans the page itself.</p>
+    <div class="row"><button id="generate">Save site map &amp; generate snippet</button><button id="copy" class="ghost" disabled>Copy</button><button id="open-demo" class="ghost" disabled>Open in demo</button></div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px"><input type="checkbox" id="pin" style="width:auto"> Advanced: pin this manifest version (adds <code>data-manifest</code>; later explorer runs will not change this site)</label>
+    <div class="row" style="margin-top:10px"><div><label for="check-url">Installed? Check the live site map for</label><input id="check-url" type="url" placeholder="https://your-app.com/"></div><button id="check" type="button" class="ghost">Installed? Check</button></div>
+    <div class="status" id="check-status"></div>
     <div class="status" id="gen-status"></div>
     <pre class="snippet" id="snippet" hidden></pre>
   </section>

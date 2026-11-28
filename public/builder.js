@@ -3,6 +3,7 @@ const $ = (id) => document.getElementById(id);
 const API = location.origin;
 let manifest = null;
 let manifestUrl = '';
+let siteSaved = '';
 
 const setStatus = (id, msg, err = false) => { const el = $(id); el.textContent = msg; el.classList.toggle('err', err); };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -148,6 +149,8 @@ function setMode(mode) {
 $('tab-crawl').addEventListener('click', () => setMode('crawl'));
 $('tab-explore').addEventListener('click', () => setMode('explore'));
 
+const originOf = (raw) => { try { const u = new URL(String(raw).trim()); return /^https?:$/.test(u.protocol) ? u.origin : ''; } catch { return ''; } };
+
 function exploreUrl() {
   const raw = $('explore-url').value.trim();
   let u;
@@ -160,15 +163,18 @@ $('explore-open').addEventListener('click', () => {
   const u = exploreUrl();
   if (!u) return setStatus('explore-status', 'Enter a valid site URL first (including https://).', true);
   window.open(u, '_blank');
-  setStatus('explore-status', 'Opened. Wait for the explorer to finish (about a minute), then copy the manifest URL it prints in the assistant dock and paste it below.');
+  setStatus('explore-status', 'Opened. Wait for the dock to say "Site map updated" (about a minute). It is saved as the live site map for that origin; press Load site map to review it.');
 });
 $('explore-load').addEventListener('click', async () => {
-  const u = $('explore-manifest').value.trim();
-  if (!u) return setStatus('explore-status', 'Paste the manifest URL printed by the explorer.', true);
+  const typed = $('explore-manifest').value.trim();
+  const origin = originOf($('explore-url').value);
+  const u = typed || (origin && `${API}/api/manifest?site=${encodeURIComponent(origin)}`);
+  if (!u) return setStatus('explore-status', 'Enter the site URL above (or a manifest URL).', true);
   $('explore-load').disabled = true;
   setStatus('explore-status', 'Loading…');
   try {
     const r = await fetch(u);
+    if (r.status === 404 && !typed) throw new Error('no site map yet. Run the explorer first');
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const m = await r.json();
     if (!m || !Array.isArray(m.controls) || !Array.isArray(m.routes)) throw new Error('not a manifest');
@@ -179,7 +185,7 @@ $('explore-load').addEventListener('click', async () => {
     setStatus('explore-status', `Could not load manifest: ${e.message}`, true);
   } finally { $('explore-load').disabled = false; }
 });
-$('site-url').addEventListener('input', () => { if (!$('explore-url').value) $('explore-url').placeholder = $('site-url').value; });
+$('site-url').addEventListener('input', () => { $('check-url').value = $('site-url').value; if (!$('explore-url').value) $('explore-url').placeholder = $('site-url').value; });
 
 function snippet() {
   const attrs = [
@@ -187,14 +193,19 @@ function snippet() {
     $('avatar').value && `data-avatar="${$('avatar').value}"`,
     $('scene').value && `data-scene="${$('scene').value}"`,
     $('voice').value && `data-voice="${$('voice').value}"`,
-    `data-manifest="${manifestUrl}"`,
+    $('pin').checked && manifestUrl && `data-manifest="${manifestUrl}"`,
     'async',
   ].filter(Boolean);
   return `<script ${attrs.join('\n        ')}></script>`;
 }
 
 $('generate').addEventListener('click', async () => {
-  if (!manifest) return setStatus('gen-status', 'Ingest a site first (step 3).', true);
+  // Zero-config: with no manifest the snippet still works (the SDK scans the page); saving one just makes it richer.
+  if (!manifest) {
+    manifestUrl = '';
+    $('snippet').textContent = snippet(); $('snippet').hidden = false; $('copy').disabled = false; $('open-demo').disabled = true;
+    return setStatus('gen-status', 'No site map yet: the snippet will scan each page live. Ingest or explore a site (step 3) for a fuller map.');
+  }
   const raw = $('action-map').value.trim();
   let m = structuredClone(manifest);
   if (raw) {
@@ -214,13 +225,33 @@ $('generate').addEventListener('click', async () => {
     const data = await r.json();
     if (!r.ok) throw new Error(data.error);
     manifestUrl = data.url;
+    siteSaved = data.site || '';
+    if (!siteSaved) $('pin').checked = true; // no http(s) origin to key on: only a pinned manifest can work
     $('snippet').textContent = snippet();
     $('snippet').hidden = false;
     $('copy').disabled = false; $('open-demo').disabled = false;
-    setStatus('gen-status', `Manifest saved (${JSON.stringify(m).length.toLocaleString()} bytes).`);
+    setStatus('gen-status', siteSaved ? `Saved as the live site map for ${siteSaved} (${JSON.stringify(m).length.toLocaleString()} bytes).` : `Manifest saved (${JSON.stringify(m).length.toLocaleString()} bytes), but its site is not an http(s) URL, so it can only be pinned.`);
   } catch (e) {
     setStatus('gen-status', `Save failed: ${e.message}`, true);
   } finally { $('generate').disabled = false; }
+});
+
+$('pin').addEventListener('change', () => { if (!$('snippet').hidden) $('snippet').textContent = snippet(); });
+
+$('check').addEventListener('click', async () => {
+  const origin = originOf($('check-url').value);
+  if (!origin) return setStatus('check-status', 'Enter your site URL (including https://).', true);
+  $('check').disabled = true;
+  setStatus('check-status', 'Checking…');
+  try {
+    const r = await fetch(`${API}/api/manifest?site=${encodeURIComponent(origin)}`, { cache: 'no-store' });
+    if (r.status === 404) return setStatus('check-status', `No site map for ${origin} yet. Save one above, or open your site once with the snippet installed: it scans itself, and ?pxo-explore builds the full map.`, true);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const m = await r.json();
+    const when = r.headers.get('X-Pxo-Updated');
+    setStatus('check-status', `Live site map for ${origin}: ${m.views?.length ?? 0} views, ${m.controls.length} controls${when ? `, updated ${new Date(when).toLocaleString()}` : ''}${m.generatedBy ? ` (${m.generatedBy})` : ''}. The snippet will use it.`);
+  } catch (e) { setStatus('check-status', `Check failed: ${e.message}`, true); }
+  finally { $('check').disabled = false; }
 });
 
 $('copy').addEventListener('click', async () => {
@@ -238,6 +269,7 @@ $('open-demo').addEventListener('click', () => {
 
 $('site-url').value = `${location.origin}/demo/`;
 $('explore-url').value = `${location.origin}/demo/`;
+$('check-url').value = `${location.origin}/demo/`;
 setMode('crawl');
 loadCatalog();
 loadVoices();
