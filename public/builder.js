@@ -609,7 +609,7 @@ async function generate() {
     manifestUrl = '';
     inlineManifest = JSON.stringify(m);
     showSnippet();
-    setStatus('gen-status', `Could not save the live site map (${e.message}). The snippet includes your map directly. Open in demo uses the sample site map. You can retry saving above.`, true);
+    setStatus('gen-status', `Could not save the live site map (${e.message}). The snippet includes your map directly. You can retry saving above.`, true);
     scan.error(e.message, 'save');
     station('st-install', 'ready');
   } finally { $('generate').disabled = false; busy('generate', false); }
@@ -666,12 +666,9 @@ $('copy').addEventListener('click', async () => {
 });
 
 $('open-demo').addEventListener('click', () => {
-  const url = new URL('/demo/', location.origin);
-  const q = url.searchParams;
-  if (manifestUrl) q.set('pxo-manifest', manifestUrl);
-  if ($('voice').value) q.set('pxo-voice', $('voice').value);
-  if ($('avatar').value) q.set('pxo-avatar', $('avatar').value);
-  if ($('scene').value) q.set('pxo-scene', $('scene').value);
+  const url = new URL('/hosted-demo/', location.origin);
+  const site = $('site-url').value.trim();
+  if (site) url.searchParams.set('site', site);
   window.open(url, '_blank', 'noopener');
 });
 
