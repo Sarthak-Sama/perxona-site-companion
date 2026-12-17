@@ -45,15 +45,20 @@ export function createStage(els: Els) {
 
   // --- geometry ------------------------------------------------------------------------------------------------
   let sw = 232, sh = 300; // full stage (canvas) size
-  let dw = sw, dh = sh;   // dock size (the stage, or the round minimized bubble)
+  let dw = sw, dh = sh;   // dock size (the stage, compact orb dock, or round minimized bubble)
   let minimized = false;
-  let homeOff = loadHome() ?? { ...DEFAULT_HOME };
+  let compact = false;
+  const savedHome = loadHome();
+  let hasCustomHome = !!savedHome;
+  let homeOff = savedHome ?? { ...DEFAULT_HOME };
   const mobile = () => mobileMQ.matches;
 
   function measure() {
     const s = mobile() ? 0.76 : innerHeight < 560 ? 0.8 : 1;
     sw = Math.round(232 * s); sh = Math.round(300 * s);
-    dw = minimized ? MIN_SIZE : sw; dh = minimized ? MIN_SIZE : sh;
+    if (minimized) { dw = MIN_SIZE; dh = MIN_SIZE; }
+    else if (compact) { dw = mobile() ? 228 : 252; dh = 122; }
+    else { dw = sw; dh = sh; }
     dock.style.setProperty('--sw', `${sw}px`); dock.style.setProperty('--sh', `${sh}px`);
     dock.style.setProperty('--dw', `${dw}px`); dock.style.setProperty('--dh', `${dh}px`);
     dock.classList.toggle('mobile', mobile());
@@ -63,6 +68,12 @@ export function createStage(els: Els) {
 
   function homePos() {
     if (minimized) return { x: innerWidth - dw - 16, y: innerHeight - dh - 16 };
+    if (compact) {
+      if (mobile()) return { x: Math.round((innerWidth - dw) / 2), y: innerHeight - dh - 14 };
+      const r = hasCustomHome ? homeOff.r : 18;
+      const b = hasCustomHome ? homeOff.b : 18;
+      return { x: clamp(innerWidth - dw - r, 8, innerWidth - dw - 8), y: clamp(innerHeight - dh - b, 8, innerHeight - dh - 8) };
+    }
     if (mobile()) return { x: Math.round((innerWidth - dw) / 2), y: innerHeight - dh };
     return { x: clamp(innerWidth - dw - homeOff.r, 4, innerWidth - dw + 4), y: clamp(innerHeight - dh - homeOff.b, 0, innerHeight - dh) };
   }
@@ -149,9 +160,13 @@ export function createStage(els: Els) {
   let side: Side = 'left';
   function chooseSide(keep: R[], target?: R) {
     const bw = Math.min(280, innerWidth - 24), bh = (bubble.offsetHeight || 90) + 10;
-    const at = (s: Side): R => s === 'left' ? { l: x - bw + 26, r: x + 26, t: y + dh * 0.04, b: y + dh * 0.04 + bh }
-      : s === 'right' ? { l: x + dw - 26, r: x + dw - 26 + bw, t: y + dh * 0.04, b: y + dh * 0.04 + bh }
-        : { l: x + dw / 2 - bw / 2, r: x + dw / 2 + bw / 2, t: y - bh + 10, b: y + 10 };
+    const at = (s: Side): R => compact
+      ? (s === 'left' ? { l: x - bw + 20, r: x + 20, t: y + dh - 8 - bh, b: y + dh - 8 }
+        : s === 'right' ? { l: x + dw - 20, r: x + dw - 20 + bw, t: y + dh - 8 - bh, b: y + dh - 8 }
+          : { l: x + dw / 2 - bw / 2, r: x + dw / 2 + bw / 2, t: y - bh + 4, b: y + 4 })
+      : (s === 'left' ? { l: x - bw + 26, r: x + 26, t: y + dh * 0.04, b: y + dh * 0.04 + bh }
+        : s === 'right' ? { l: x + dw - 26, r: x + dw - 26 + bw, t: y + dh * 0.04, b: y + dh * 0.04 + bh }
+          : { l: x + dw / 2 - bw / 2, r: x + dw / 2 + bw / 2, t: y - bh + 10, b: y + 10 });
     const fits = (s: Side) => { const r = at(s); return r.l >= 4 && r.r <= innerWidth - 4 && r.t >= 4 && r.b <= innerHeight - 4; };
     const clear = (s: Side) => !keep.some((k) => inter(at(s), k) > 0);
     const away = target && (target.l + target.r) / 2 > x + dw / 2 ? ['left', 'right', 'top'] : ['right', 'left', 'top'];
@@ -297,9 +312,20 @@ export function createStage(els: Els) {
       dragging = false; dock.classList.remove('dragging');
       // Snap to the right / bottom edge when released close to it; remember the spot as the new home.
       let r = innerWidth - dw - tx, b = innerHeight - dh - ty;
-      if (r < 28) r = DEFAULT_HOME.r; if (b < 28) b = 0;
-      homeOff = { r: Math.round(clamp(r, -4, innerWidth - dw)), b: Math.round(clamp(b, 0, innerHeight - dh)) };
-      saveHome(homeOff); focus = null; settleToken++; faceSign = 0; away = false; dock.classList.remove('away');
+      if (compact) {
+        if (r < 28 && b < 28) { hasCustomHome = false; homeOff = { ...DEFAULT_HOME }; saveHome(null); }
+        else {
+          hasCustomHome = true;
+          homeOff = { r: Math.round(clamp(r, 8, innerWidth - dw - 8)), b: Math.round(clamp(b, 8, innerHeight - dh - 8)) };
+          saveHome(homeOff);
+        }
+      } else {
+        if (r < 28) r = DEFAULT_HOME.r; if (b < 28) b = 0;
+        hasCustomHome = true;
+        homeOff = { r: Math.round(clamp(r, -4, innerWidth - dw)), b: Math.round(clamp(b, 0, innerHeight - dh)) };
+        saveHome(homeOff);
+      }
+      focus = null; settleToken++; faceSign = 0; away = false; dock.classList.remove('away');
       const h = homePos(); moveTo(h.x, h.y); chooseSide([]);
     } else if (minimized) setMinimized(false);
     else dock.dispatchEvent(new CustomEvent('pxo:avatar-tap'));
@@ -307,7 +333,7 @@ export function createStage(els: Els) {
   };
   hit.addEventListener('pointerup', endDrag);
   hit.addEventListener('pointercancel', endDrag);
-  hit.addEventListener('dblclick', () => { if (minimized) return; homeOff = { ...DEFAULT_HOME }; saveHome(null); goHome(); });
+  hit.addEventListener('dblclick', () => { if (minimized) return; hasCustomHome = false; homeOff = { ...DEFAULT_HOME }; saveHome(null); goHome(); });
 
   // --- minimize ------------------------------------------------------------------------------------------------
   function setMinimized(v: boolean) {
@@ -334,10 +360,28 @@ export function createStage(els: Els) {
   { const h = homePos(); x = tx = h.x; y = ty = h.y; apply(); }
   chooseSide([]);
 
+  function setCompact(v: boolean) {
+    if (v === compact) return;
+    compact = v;
+    dock.classList.toggle('no-avatar', v);
+    measure();
+    if (!away && !minimized) {
+      const h = homePos();
+      moveTo(h.x, h.y, true);
+    } else if (!minimized && !mobile()) {
+      tx = clamp(tx, 0, maxX());
+      ty = clamp(ty, 0, maxY());
+      kick();
+    }
+    chooseSide(lastKeep);
+  }
+
   return {
     /** ui.setState: talking / thinking pin the avatar where it is. */
     setActivity(s: string) { busy = s === 'talking' || s === 'thinking'; if (busy) touch(); else if (away) touch(); },
     setMinimized,
+    setCompact,
+    get compact() { return compact; },
     get minimized() { return minimized; },
     home: goHome,
     /** The spotlight caption + chip rects to keep clear (provided by dom/spotlight). */

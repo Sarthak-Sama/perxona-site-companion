@@ -25,7 +25,14 @@ export function start(handlers: Handlers, lang = 'en-US'): boolean {
     }
     if (interim) h.onInterim?.(interim.trim());
   };
-  rec.onerror = (e: any) => { if (e.error !== 'no-speech' && e.error !== 'aborted') h.onError?.(e.error); if (e.error === 'not-allowed' || e.error === 'service-not-allowed') wanted = false; };
+  rec.onerror = (e: any) => {
+    const err = e.error;
+    if (err === 'not-allowed' || err === 'service-not-allowed' || err === 'network' || err === 'audio-capture') {
+      wanted = false;
+      h.onState?.(false);
+    }
+    if (err !== 'no-speech' && err !== 'aborted') h.onError?.(err);
+  };
   rec.onend = () => { h.onState?.(false); if (wanted) setTimeout(() => { try { rec.start(); } catch {} }, 150); };
   try { rec.start(); } catch {}
   return true;

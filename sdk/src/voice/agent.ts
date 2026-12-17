@@ -24,6 +24,8 @@ type Opts = {
   pageNote?: () => string;
   onStatus: (s: string) => void;
   onError: (e: string) => void;
+  /** Optional local executor invoked only when /api/agent is unreachable (5xx / 404 / network). */
+  onFallback?: (userText: string, signal: AbortSignal) => Promise<string | void> | string | void;
 };
 type ToolCall = { id: string; type: 'function'; function: { name: string; arguments: string } };
 type Msg =
@@ -46,6 +48,7 @@ let lastPageNote = '';
 let ctl: AbortController | null = null;
 let runId = 0;
 let running: Promise<void> = Promise.resolve();
+let lastUserText = '';
 // The assistant message + results of the tool round currently executing (not in `history` until the round completes).
 let inflight: { assistant: Msg; done: Msg[]; calls: ToolCall[]; i: number } | null = null;
 
@@ -165,10 +168,16 @@ async function runTool(c: ToolCall, signal: AbortSignal): Promise<string> {
   try { return await fn(args, signal); } catch (e) { return JSON.stringify({ ok: false, error: (e as Error).message }); }
 }
 
+function isUpstreamUnavailable(e: unknown): boolean {
+  const msg = String((e as Error)?.message ?? e ?? '');
+  return /\bagent (404|5\d\d)\b|failed to fetch|networkerror|load failed|network request failed|upstream|timeout|LLM_API_KEY/i.test(msg);
+}
+
 async function loop(id: number, c: AbortController, noGuard = false) {
   const live = () => id === runId && !c.signal.aborted;
   let retried = noGuard || !!opts.skipConfirmationRetry; // a resumed run continues a task: the skipped-act guard does not apply
   let mustAsk = false; // a tool returned NEEDS_CONFIRMATION: next turn may only speak the question
+  let usedStream = false;
   try {
     for (let i = 0; i < MAX_ITER && live(); i++) {
       trim();
@@ -177,7 +186,7 @@ async function loop(id: number, c: AbortController, noGuard = false) {
       try {
         // Only the first turn after a fresh request can be a skipped-act confirmation question.
         const first = history[history.length - 1]?.role === 'user' && !isAnswer(history[history.length - 1] as { content: string });
-        turn = await streamTurn(c.signal, (t) => { partial = t; }, first && !retried && !mustAsk, mustAsk, i + 1);
+        turn = await streamTurn(c.signal, (t) => { partial = t; usedStream = true; }, first && !retried && !mustAsk, mustAsk, i + 1);
       } catch (e) {
         if (!live()) { if (partial.trim()) history.push({ role: 'assistant', content: partial.trim() }); return; }
         throw e;
@@ -212,7 +221,24 @@ async function loop(id: number, c: AbortController, noGuard = false) {
     }
     if (live()) opts.onError('agent stopped after too many steps');
   } catch (e) {
-    if (live()) { state.log('[agent] error', e); opts.onError((e as Error).message); }
+    if (live()) {
+      if (!usedStream && opts.onFallback && isUpstreamUnavailable(e)) {
+        try {
+          const reply = await opts.onFallback(lastUserText, c.signal);
+          if (live() && typeof reply === 'string' && reply.trim()) {
+            const out = reply.trim();
+            history.push({ role: 'assistant', content: out });
+            opts.onAgentDelta?.(out, out);
+            opts.onAgentText(out);
+          }
+          return;
+        } catch (fe) {
+          state.log('[agent] fallback error', fe);
+        }
+      }
+      state.log('[agent] error', e);
+      opts.onError((e as Error).message);
+    }
   } finally {
     inflight = null;
     if (id === runId) opts.onDone?.();
@@ -229,6 +255,7 @@ export async function start() {
 export async function send(text: string) {
   abort();
   await running.catch(() => {});
+  lastUserText = text;
   const notes = pending.splice(0);
   const page = opts.pageNote?.() ?? '';
   if (page && page !== lastPageNote) { notes.push(`current page: ${page}`); lastPageNote = page; }
@@ -260,7 +287,7 @@ export function sessionSource(mic: () => boolean): session.Source {
 }
 
 /** Start over (End button): empty history; the next start() greets again. */
-export function reset() { abort(); history = []; pending = []; lastPageNote = ''; inflight = null; }
+export function reset() { abort(); history = []; pending = []; lastPageNote = ''; lastUserText = ''; inflight = null; }
 
 /** Restore the history saved by the previous page (no greeting, no run). */
 export function restore(saved: any[]) { history = saved as Msg[]; }

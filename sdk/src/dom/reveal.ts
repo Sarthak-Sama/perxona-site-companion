@@ -11,8 +11,38 @@ const isHiddenContainer = (el: Element) =>
 
 async function waitFor(cond: () => boolean, ms = 1200) {
   const t0 = performance.now();
-  while (performance.now() - t0 < ms) { if (cond()) return true; await sleep(40); }
+  while (performance.now() - t0 < ms) { if (cond()) return true; await sleep(35); }
   return cond();
+}
+
+/** Poll every 25 ms (plus MutationObserver wake) until checkFn returns true, capped at maxMs. */
+export async function waitUntilVisible(checkFn: () => boolean, maxMs = 320): Promise<boolean> {
+  if (checkFn()) return true;
+  return new Promise((resolve) => {
+    let done = false;
+    let timer = 0;
+    let iv = 0;
+    const finish = (ok: boolean) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      clearInterval(iv);
+      obs?.disconnect();
+      resolve(ok);
+    };
+    const check = () => {
+      try { if (checkFn()) finish(true); } catch {}
+    };
+    const obs = typeof MutationObserver !== 'undefined' ? new MutationObserver(check) : null;
+    if (obs && document.body) {
+      obs.observe(document.body, {
+        childList: true, subtree: true, attributes: true,
+        attributeFilter: ['hidden', 'aria-hidden', 'aria-expanded', 'aria-selected', 'open', 'class', 'style'],
+      });
+    }
+    iv = window.setInterval(check, 25);
+    timer = window.setTimeout(() => finish(checkFn()), maxMs);
+  });
 }
 
 const normPath = (p: string) => p.replace(/\/index\.html?$/, '/').replace(/(.)\/$/, '$1');
@@ -30,8 +60,7 @@ export async function navigate(route: string, intent?: unknown): Promise<boolean
   if (!route || route === currentRoute() || (route.startsWith('/') && samePath(route))) return true;
   if (route.startsWith('#')) {
     location.hash = route;
-    await waitFor(() => { const s = document.querySelector(`[data-route="${CSS.escape(route)}"]`); return !s || isVisible(s); });
-    await sleep(120);
+    await waitUntilVisible(() => { const s = document.querySelector(`[data-route="${CSS.escape(route)}"]`); return !s || isVisible(s); }, 320);
     return true;
   }
   if (route.startsWith('/') && !samePath(route)) {
@@ -42,7 +71,7 @@ export async function navigate(route: string, intent?: unknown): Promise<boolean
     if (a) {
       session.beforeNavigate(route, intent); // in case the click turns out to be a full navigation
       a.click();
-      if (await waitFor(() => samePath(route), 1200)) { session.cancelNavigate(); await sleep(150); return true; }
+      if (await waitFor(() => samePath(route), 1200)) { session.cancelNavigate(); await sleep(45); return true; }
     }
     session.beforeNavigate(route, intent);
     location.href = route;
@@ -80,7 +109,12 @@ export async function reveal(el: Element, depth = 0): Promise<string[]> {
     if (!(await navigate(route))) return opened;
     opened.push(`page ${route}`);
   }
-  if (el instanceof HTMLDetailsElement && !el.open) { el.querySelector('summary')?.click(); if (!el.open) el.open = true; await sleep(60); opened.push(clean(el.querySelector('summary')?.textContent) || 'details'); }
+  if (el instanceof HTMLDetailsElement && !el.open) {
+    el.querySelector('summary')?.click();
+    if (!el.open) el.open = true;
+    await waitUntilVisible(() => el.open, 120);
+    opened.push(clean(el.querySelector('summary')?.textContent) || 'details');
+  }
   if (isVisible(el)) return opened;
 
   // Conditionally-rendered or CSS-class-hidden content with no ARIA wiring: click the openers the explorer recorded for it.
@@ -105,7 +139,7 @@ export async function reveal(el: Element, depth = 0): Promise<string[]> {
       opener.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior });
       opener.click();
       opened.push(labelOf(opener) || c.id);
-      await waitFor(() => !isHiddenContainer(c), 800);
+      await waitUntilVisible(() => !isHiddenContainer(c), 320);
     }
     if (isHiddenContainer(c)) {
       // Fallback: force it open (sites without ARIA wiring).
@@ -116,7 +150,7 @@ export async function reveal(el: Element, depth = 0): Promise<string[]> {
     }
     if (c.tagName === 'DETAILS') (c as HTMLDetailsElement).open = true;
   }
-  await sleep(60);
+  if (!isVisible(el)) await waitUntilVisible(() => isVisible(el), 100);
   return opened;
 }
 
@@ -160,13 +194,24 @@ export async function replayViewPath(view: View, done?: () => boolean): Promise<
     const next = i + 1 < view.path.length ? openerEl(view.path[i + 1]) : null;
     if (next && isVisible(next)) continue;                       // this opener is already open
     if (!opener || !isVisible(opener)) continue;
+    const nextId = view.path[i + 1];
+    const ctlId = opener.getAttribute('aria-controls') || opener.getAttribute('data-target')?.replace(/^#/, '');
+    let mutated = false;
+    const obs = typeof MutationObserver !== 'undefined' && document.body
+      ? new MutationObserver(() => { mutated = true; })
+      : null;
+    obs?.observe(document.body, { childList: true, subtree: true, attributes: true });
     opener.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior });
     (opener as HTMLElement).click();
     log.push(labelOf(opener) || view.path[i]);
-    const nextId = view.path[i + 1];
-    const ready = () => !!done?.() || (!!nextId && !!openerEl(nextId) && isVisible(openerEl(nextId)!));
-    if (done || nextId) await waitFor(ready, 700); else await sleep(220);
-    await sleep(80);
+    const ready = () => {
+      if (done?.()) return true;
+      if (nextId) { const nx = openerEl(nextId); return !!nx && isVisible(nx); }
+      if (ctlId) { const p = document.getElementById(ctlId); return !!p && isVisible(p); }
+      return mutated || opener.getAttribute('aria-expanded') === 'true' || opener.getAttribute('aria-selected') === 'true';
+    };
+    await waitUntilVisible(ready, 320);
+    obs?.disconnect();
   }
   return log;
 }

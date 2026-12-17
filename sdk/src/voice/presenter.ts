@@ -53,9 +53,14 @@ const withTimeout = <T,>(p: Promise<T>, ms: number, what: string) => new Promise
   p.then((v) => { clearTimeout(t); res(v); }, (e) => { clearTimeout(t); rej(e); });
 });
 
+function hasAvatarConfig(cfg: Config): boolean {
+  return Boolean(cfg.presenterUrl && cfg.perxonaPubKey && cfg.avatarId);
+}
+
 // --- engine ------------------------------------------------------------------
 /** Preload the engine module (call at boot, no gesture needed). Resolves once <sv-presenter> is defined, then creates the element. */
 export function loadEngine(cfg: Config): Promise<void> {
+  if (!hasAvatarConfig(cfg)) return Promise.reject(new Error('avatar not configured'));
   if (engine) return engine;
   const t0 = performance.now();
   let u: URL;
@@ -163,6 +168,7 @@ function onReady() {
 }
 
 function fail(reason: string) {
+  if (el) { el.remove(); el = null; }
   if (failed && avatarNow.phase === 'error') return;
   failed = true; ready = false;
   tel.log('presenter', { status: 'init_failed', message: reason, ms: tInit ? Math.round(performance.now() - tInit) : undefined });
@@ -231,6 +237,10 @@ let initP: Promise<boolean> | null = null;
 /** Boot the avatar: resolves true on Ready, false (never throws) on failure/timeout. The dock shows progress / the reason. */
 export function init(cfg: Config): Promise<boolean> {
   if (ready) return Promise.resolve(true);
+  if (!hasAvatarConfig(cfg)) {
+    fail('Avatar not configured');
+    return Promise.resolve(false);
+  }
   if (initP && !failed) return initP;
   if (failed && el) { el.remove(); el = null; failed = false; ready = false; } // a failed element cannot be re-initialised: use a fresh one
   tInit = performance.now();
