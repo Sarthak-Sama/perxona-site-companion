@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Docs | Be the Dictator</title>
+<meta name="description" content="Install the Be the Dictator companion with one script tag, build a site map, set guardrails and troubleshoot. Documentation for early access.">
+<link rel="canonical" href="https://bethedictator.example/docs/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Be the Dictator">
+<meta property="og:title" content="Docs | Be the Dictator">
+<meta property="og:description" content="Install the Be the Dictator companion with one script tag, build a site map, set guardrails and troubleshoot.">
+<meta property="og:url" content="https://bethedictator.example/docs/">
+<meta property="og:image" content="https://bethedictator.example/assets/blob.svg">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Docs | Be the Dictator">
+<meta name="twitter:description" content="Install the Be the Dictator companion with one script tag, build a site map, set guardrails and troubleshoot.">
+<meta name="twitter:image" content="https://bethedictator.example/assets/blob.svg">
+<link rel="icon" href="/assets/blob.svg" type="image/svg+xml">
+<script>
+  try {
+    const t = localStorage.getItem('pxo-theme');
+    if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+    const sys = matchMedia('(prefers-color-scheme: dark)').matches;
+    document.documentElement.dataset.dark = (t ? t === 'dark' : sys) ? '1' : '0';
+  } catch {}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/assets/theme.css">
+<link rel="stylesheet" href="/assets/pages.css">
+<link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M5 7.5h14M5 12h14M5 16.5h14"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></symbol>
+  <symbol id="i-crown" viewBox="0 0 24 24"><path d="M4 17.5L5.8 7.5l6.2 4.5 6.2-4.5 1.8 10z"/><path d="M4 19.5h16"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="M8.5 8l-4 4 4 4M15.5 8l4 4-4 4M13.5 5.5l-3 13"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V11M11 10.5v-6a1.5 1.5 0 0 1 3 0v6M14 10.5V6a1.5 1.5 0 0 1 3 0v8.5c0 3.6-2.4 6-6 6-2.6 0-4-1.2-5.4-3.2L3.7 14.6a1.5 1.5 0 0 1 2.4-1.8L8 15"/></symbol>
+  <symbol id="i-page" viewBox="0 0 24 24"><path d="M6.5 3.5H14l4.5 4.5v11a1.5 1.5 0 0 1-1.5 1.5H6.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M14 3.5V8h4.5"/></symbol>
+  <symbol id="blob" viewBox="0 0 120 120">
+    <path class="blob-body" d="M60 8c26 0 50 16 50 50 0 30-20 54-50 54S10 90 10 60C10 28 34 8 60 8z"/>
+    <path class="blob-moustache" d="M52 68h16l2 8q-10 2-20 0z"/>
+  </symbol>
+</svg>
+
+<a class="skip-link" href="#main">Skip to content</a>
+<nav class="nav" aria-label="Primary">
+  <a class="brand" href="/" aria-label="Be the Dictator home">
+    <img src="/assets/blob.svg" alt="" width="28" height="28">
+    <span>Be the Dictator</span>
+  </a>
+  <div class="nav-links">
+    <a href="/#setup">Product</a>
+    <a href="/docs/">Docs</a>
+    <a href="/pricing/">Pricing</a>
+    <a href="/use-cases/">Use cases</a>
+    <a class="nav-cta" href="/#demo-video">Watch demo</a>
+    <button class="theme-btn" id="theme-btn" type="button" aria-label="Switch colour theme"><svg class="ico i-moon"><use href="#i-moon"/></svg><svg class="ico i-sun"><use href="#i-sun"/></svg></button>
+    <a class="btn sm" href="/early-access/">Get early access</a>
+    <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Toggle navigation menu"><svg class="ico i-menu"><use href="#i-menu"/></svg><svg class="ico i-close"><use href="#i-close"/></svg></button>
+  </div>
+</nav>
+<div class="mobile-menu" id="mobile-menu" hidden>
+  <a href="/#setup">Product</a>
+  <a href="/docs/">Docs</a>
+  <a href="/pricing/">Pricing</a>
+  <a href="/use-cases/">Use cases</a>
+  <a href="/#demo-video">Watch demo</a>
+  <a class="btn" href="/early-access/">Get early access</a>
+</div>
+
+<main id="main">
+  <header class="page-hero left">
+    <span class="eyebrow" data-supreme="Official field manual of the Ministry of UX">Field manual for rulers</span>
+    <h1>Docs</h1>
+    <p class="lede">Install the Be the Dictator companion with one script tag, build a site map it can navigate by, and decide what it must ask about before it clicks. Everything below is what the product does today in early access.</p>
+    <div class="hero-actions">
+      <a class="btn" href="#quickstart">Start the 60-second setup</a>
+      <a class="btn ghost" href="/early-access/">Get early access</a>
+    </div>
+  </header>
+
+  <div class="docs-layout">
+    <aside class="docs-side" aria-label="On this page">
+      <h4>On this page</h4>
+      <ul id="docs-toc">
+        <li><a href="#quickstart">Quickstart</a></li>
+        <li><a href="#snippet">Snippet attributes</a></li>
+        <li><a href="#site-maps">Site maps</a></li>
+        <li><a href="#action-recipes">Action recipes</a></li>
+        <li><a href="#guardrails">Guardrails</a></li>
+        <li><a href="#voice-avatar">Voice and avatar</a></li>
+        <li><a href="#byok">Bring your own keys</a></li>
+        <li><a href="#browser-support">Browser support</a></li>
+        <li><a href="#spa">Single-page apps</a></li>
+        <li><a href="#troubleshooting">Troubleshooting</a></li>
+        <li><a href="#limits">Limits</a></li>
+        <li><a href="#faq">FAQ</a></li>
+      </ul>
+    </aside>
+
+    <article class="docs-content">
+      <div class="prose">
+
+        <section id="quickstart" class="doc-sec">
+          <span class="doc-kicker" data-supreme="Decree No. 1: be fast about it">Step 1</span>
+          <h2>Quickstart (60 seconds)</h2>
+          <p>Be the Dictator is an AI support companion that does the clicking for your visitors (Citizens). A Citizen says what they want. The Companion finds the control, opens whatever hides it, clicks through, and asks first before anything destructive.</p>
+          <ol>
+            <li><b>Scan your site.</b> On the <a href="/#setup">home page</a>, paste your site URL and choose <b>Scan my site</b>. The builder reads your public pages without clicking anything and produces a Site map.</li>
+            <li><b>Review the map.</b> Every Control the Companion can reach is listed by View. Tick <b>Ask first</b> on anything it must confirm before pressing. This marks a Guarded control.</li>
+            <li><b>Save and copy the Snippet.</b> Choose <b>Save site map and get snippet</b>, then copy the script tag.</li>
+            <li><b>Paste it into your site.</b> Add it to the pages where you want the Companion, for example before <code>&lt;/body&gt;</code>. The <b>Installed? Check</b> button in the builder confirms it loads.</li>
+            <li><b>Get the avatar enabled for your domain.</b> This is a manual early-access step, see <a href="#avatar-allowlist">the avatar-domain allowlist</a>. Voice and typing work without it.</li>
+          </ol>
+          <div class="code-block"><pre><code>&lt;script src="https://YOUR-APP/sdk/operator.js" async&gt;&lt;/script&gt;</code></pre><button class="copy-btn" type="button">Copy</button></div>
+          <p>That one tag is the whole zero-config install. Without a stored Site map, the Companion falls back to a passive scan of the page the Citizen is on, so it works from the first load. Saving a Site map makes it faster and more accurate. The builder fills in <code>YOUR-APP</code> for you.</p>
+          <div class="callout">
+            <b>Want to see it first?</b>
+            <p>Watch the <a href="/#demo-video">90-second demo</a>. Live demos run on invitation during early access.</p>
+          </div>
+        </section>
+
+        <section id="snippet" class="doc-sec">
+          <span class="doc-kicker" data-supreme="Decree No. 2: one tag to rule them all">Reference</span>
+          <h2>Snippet attributes</h2>
+          <p>The Snippet needs only <code>src</code>. Everything else is optional and set as <code>data-*</code> attributes on the same script tag.</p>
+          <div class="code-block"><pre><code>&lt;script
+  src="https://YOUR-APP/sdk/operator.js"
+  data-avatar="AVATAR_ID"
+  data-scene="SCENE_ID"
+  data-voice="VOICE_ID"
+  data-personality="Professional"
+  async&gt;&lt;/script&gt;</code></pre><button class="copy-btn" type="button">Copy</button></div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Attribute</th><th>What it does</th></tr></thead>
+              <tbody>
+                <tr><th><code>data-avatar</code></th><td>The Perxona avatar id for the Companion. Without it you get the default avatar.</td></tr>
+                <tr><th><code>data-scene</code></th><td>The Perxona scene id. Without it the server picks a scene with a transparent background, then the first scene.</td></tr>
+                <tr><th><code>data-voice</code></th><td>The ElevenLabs voice id the Companion speaks with.</td></tr>
+                <tr><th><code>data-voice-mode</code></th><td><code>eleven</code> or <code>perxona</code>. Defaults to the server setting.</td></tr>
+                <tr><th><code>data-personality</code></th><td><code>Casual</code>, <code>Energetic</code> (default) or <code>Professional</code>. Changes the avatar's default motions.</td></tr>
+                <tr><th><code>data-manifest</code></th><td>Advanced. A URL of a stored manifest to pin, such as <code>https://YOUR-APP/m/ID.json</code>. See <a href="#pinning">pinning</a>.</td></tr>
+                <tr><th><code>data-manifest-inline</code></th><td>Advanced. A manifest as a JSON string, pinned inline. Keep it small.</td></tr>
+                <tr><th><code>data-api</code></th><td>Base URL of the app the Companion talks to. Defaults to the origin the script was loaded from.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <h3>How the Companion picks a Site map</h3>
+          <p>At load, the first source that works wins.</p>
+          <ol>
+            <li><code>data-manifest-inline</code>, if set.</li>
+            <li><code>data-manifest</code>, if set. If the fetch fails, it moves on.</li>
+            <li>The live Site map for your origin, fetched from <code>/api/manifest?site=YOUR-ORIGIN</code>. A copy is kept in the visitor's <code>sessionStorage</code> as an offline fallback.</li>
+            <li>A passive scan of the current page, which clicks nothing and accumulates across pages of the same origin during the visit.</li>
+          </ol>
+          <p>Turn on debug logging with <code>?pxo-debug</code> in the URL. The console then prints <code>[operator] manifest source: …</code> so you can see which one won.</p>
+        </section>
+
+        <section id="site-maps" class="doc-sec">
+          <span class="doc-kicker" data-supreme="Decree No. 3: know thy territory">Core concept</span>
+          <h2>Site maps</h2>
+          <p>A <b>Site map</b> is the stored description of your Site's Views and Controls. A <b>View</b> is a place a Control can live: a page, tab, accordion, dialog, drawer, menu or section. A <b>Control</b> is something the Companion can operate or read: a button, switch, field, link or tab. Each Site has one live Site map at a time.</p>
+
+          <h3>Scan vs Exploration</h3>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th></th><th>Scan</th><th>Exploration</th></tr></thead>
+              <tbody>
+                <tr><th>What it does</th><td>Reads your public pages without clicking anything.</td><td>Runs inside your live, rendered Site and opens tabs, accordions, dialogs and menus to see what is behind them.</td></tr>
+                <tr><th>Sees client-rendered UI</th><td>Only what is in the HTML it fetches.</td><td>Yes.</td></tr>
+                <tr><th>Sees pages behind a login</th><td>No.</td><td>Yes. Sign in first, then run it.</td></tr>
+                <tr><th>Where it runs</th><td>The builder, on our servers.</td><td>In your browser, using the Snippet.</td></tr>
+                <tr><th>Start it</th><td><b>Scan my site</b> on the <a href="/#setup">home page</a>.</td><td>Open your Site with <code>?pxo-explore</code> added, or call <code>PerxonaOperator.explore()</code>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>A Scan builds Views from <code>[data-route]</code> sections, tab panels, panels referenced by <code>aria-controls</code>, and dialogs. It is quick and needs nothing installed.</p>
+          <h4>Running an Exploration</h4>
+          <ol>
+            <li>Install the Snippet on your Site first. It works without a Site map.</li>
+            <li>Sign in if the areas you care about need it.</li>
+            <li>Open your Site with <code>?pxo-explore</code> at the end of the URL, for example <code>https://your-site.com/?pxo-explore</code>.</li>
+            <li>Wait about a minute. When the dock says <b>Site map updated</b>, the map is live for your origin.</li>
+            <li>Back in the builder, choose <b>Load site map</b> to review it.</li>
+          </ol>
+          <p>The Exploration visits every same-origin route, then opens each opener on the page (tabs, <code>aria-expanded</code> and <code>aria-controls</code> elements, <code>data-target</code> elements, <code>aria-haspopup</code> elements, <code>&lt;summary&gt;</code>) and records what appears. It goes up to 4 levels deep, records up to 400 Views and stops after roughly 60 seconds.</p>
+          <div class="callout ok">
+            <b>What the Exploration never does</b>
+            <p>It never presses Guarded controls, submit buttons, external links or file inputs. It does not submit forms.</p>
+          </div>
+
+          <h3 id="enrichment">Enrichment</h3>
+          <p><b>Enrichment</b> adds synonyms and example requests to the Site map so the Companion understands what a Citizen means, not only what your labels say. For each View it adds a short description, 6 to 12 lowercase keywords ("people i've muted", "hide words") and 2 to 4 example requests. Important Controls such as switches, selects, checkboxes, Guarded controls and primary buttons also get keywords.</p>
+          <ul>
+            <li>In the builder it is the <b>Enrich with AI</b> switch, on by default after a Scan. <b>Enrich again</b> reruns it.</li>
+            <li>It is idempotent: items that already have these fields are skipped unless you force a rerun.</li>
+            <li>It uses one LLM call per batch of about 12 Views. A site the size of our demo takes around 6 seconds.</li>
+            <li>Without Enrichment the Companion still works. It matches on labels only, so it will miss more synonyms.</li>
+          </ul>
+
+          <h3 id="pinning">Pinning</h3>
+          <p>By default the Companion uses the latest Site map saved for your origin, whether it came from the builder or an Exploration. <b>Pinning</b> fixes one version instead. Tick <b>Pin this manifest version</b> under the builder's Advanced section and the Snippet gets a <code>data-manifest</code> attribute pointing at that version. A pinned map is used exactly as it is: later Explorations do not change it, and nothing from the live page is merged into it.</p>
+          <p>Pin when you want a reviewed, frozen map. Leave it unpinned when your UI changes often, so each new Exploration takes effect on its own. Unpinned Site maps are cached for about 60 seconds.</p>
+          <div class="callout warn">
+            <b>Recommended during early access: pin your reviewed map</b>
+            <p>Site ownership verification is still being rolled out. Pinning guarantees the Companion uses exactly the map you reviewed. See the <a href="/security/">security page</a> for what's in progress.</p>
+          </div>
+        </section>
+
+        <section id="action-recipes" class="doc-sec">
+          <span class="doc-kicker" data-supreme="Decree No. 4: custom decrees">Advanced</span>
+          <h2>Action recipes</h2>
+          <p>Some flows cannot be described by ARIA and labels alone: "switch to annual billing" means opening a dialog, picking an option and confirming. An <b>Action recipe</b> is a named, owner-written sequence of steps for such a flow. You add recipes in the builder under <b>Advanced: pin a version, add custom actions</b>, as a JSON array. They are merged into the Site map when you save.</p>
+          <div class="code-block"><pre><code>[
+  {
+    "id": "annual-billing",
+    "label": "Switch to annual billing",
+    "route": "#/billing",
+    "recipe": [
+      { "action": "click", "target": "change-plan" },
+      { "action": "click", "target": "billing-annual" },
+      { "action": "click", "target": "billing-confirm" }
+    ]
+  }
+]</code></pre><button class="copy-btn" type="button">Copy</button></div>
+          <ul>
+            <li><code>id</code>, <code>label</code> and <code>route</code> describe the recipe like any other Control. <code>route</code> is where it lives, such as <code>#/billing</code> or <code>/pricing</code>.</li>
+            <li>Each step has an <code>action</code> of <code>click</code>, <code>toggle</code>, <code>fill</code>, <code>select</code>, <code>goto</code> or <code>wait</code>.</li>
+            <li><code>target</code> is the Control to act on. Use the <code>data-op</code> value, the control id or a CSS selector.</li>
+            <li><code>value</code> carries the text for <code>fill</code> and <code>select</code>, or the route for <code>goto</code>. <code>ms</code> sets how long <code>wait</code> pauses.</li>
+          </ul>
+          <p>When a Citizen asks for the flow, the Companion runs the steps in order, highlighting each one as it goes.</p>
+          <div class="callout">
+            <b>Recipes respect Guarded controls</b>
+            <p>Every step goes through the same guardrail as a normal click. If a step's target is a Guarded control, such as the <code>billing-confirm</code> button marked <code>data-danger</code> in our demo, the recipe pauses there and asks the Citizen. Mark the step that commits the change as guarded in your page or in the Site map.</p>
+          </div>
+        </section>
+
+        <section id="guardrails" class="doc-sec">
+          <span class="doc-kicker" data-supreme="Decree No. 5: the Geneva Convention clause">Safety</span>
+          <h2>Guardrails</h2>
+          <p>A <b>Guarded control</b> is one the Companion must not operate without a fresh "yes" from the Citizen. A control is guarded when any of these is true:</p>
+          <ul>
+            <li>The Site map marks it <code>danger</code>. In the builder this is the <b>Ask first</b> tick, the raised hand.</li>
+            <li>The element carries a <code>data-danger</code> attribute.</li>
+            <li>Its visible text or <code>aria-label</code> contains a word such as <code>delete</code>, <code>remove</code>, <code>destroy</code>, <code>cancel</code>, <code>unsubscribe</code>, <code>pay</code>, <code>purchase</code>, <code>checkout</code>, <code>submit</code>, <code>unblock</code>, <code>revoke</code>, <code>confirm</code>, <code>create key</code>, <code>sign out</code> or <code>log out</code>. Elements that only open or close a dialog, and <code>&lt;summary&gt;</code> toggles, are not guarded by text.</li>
+          </ul>
+          <p>When the Companion reaches a Guarded control it stops and asks. A "yes" counts if the Citizen says something like yes, confirm, do it or go ahead, or clicks the on-screen <b>Confirm</b> chip, within 20 seconds of the request. The Companion saying "confirmed" on its own does not count.</p>
+          <div class="code-block"><pre><code>&lt;button data-op="delete-account" data-danger&gt;Delete account&lt;/button&gt;</code></pre><button class="copy-btn" type="button">Copy</button></div>
+          <div class="callout danger">
+            <b>This is a safety feature, not a security boundary</b>
+            <p>The guardrail runs in the visitor's browser. It stops the Companion from acting without a yes. It does not stop page scripts, browser extensions or the visitor from clicking anything. Keep your real authorisation, confirmation and rate checks on the server, as you would without a Companion.</p>
+          </div>
+        </section>
+
+        <section id="voice-avatar" class="doc-sec">
+          <span class="doc-kicker" data-supreme="Decree No. 6: the face of the regime">Experience</span>
+          <h2>Voice and avatar</h2>
+          <p>The <b>Companion</b> is a 3D Perxona avatar with a voice. It speaks in sentences as the model produces them, so speech starts before the full answer is done, and its lips follow the audio. A Citizen can interrupt it by talking or typing.</p>
+          <ul>
+            <li><b>Start.</b> The first time, the Citizen presses <b>Talk to this site</b>. Browsers only allow audio after a click.</li>
+            <li><b>Ask.</b> By voice or by typing. Both reach the same assistant.</li>
+            <li><b>Watch.</b> The Companion highlights each Control as it uses it and moves next to it on the page.</li>
+            <li><b>Stop.</b> The dock's <b>End</b> button clears the conversation, the microphone and any speech.</li>
+          </ul>
+          <p>Choose the look and sound with <code>data-avatar</code>, <code>data-scene</code>, <code>data-voice</code> and <code>data-personality</code> (see <a href="#snippet">Snippet attributes</a>). Which avatars and voices are included depends on your plan, see <a href="/pricing/">pricing</a>.</p>
+          <h3 id="avatar-allowlist">The avatar-domain allowlist (early-access limitation)</h3>
+          <p>The avatar is rendered through Perxona using a publishable key that only works on domains on an allowlist. Today we add your domain to that list by hand. <b>We enable it for you when you sign up for early access.</b> Tell us the domains you will use, including staging, on the <a href="/early-access/">early-access form</a>.</p>
+          <p>Until your domain is on the list, the avatar fails to load and the dock shows <b>Avatar unavailable</b> with a reason. Voice output and the rest of the Companion keep working through plain audio. We plan to remove this manual step, but we will not claim it is gone before it is. On the Self-Funded Coup you add your domain to your own Perxona key's allowlist yourself.</p>
+        </section>
+
+        <section id="byok" class="doc-sec">
+          <span class="doc-kicker" data-supreme="Decree No. 6b: supply lines, self-funded">Self-Funded Coup</span>
+          <h2>Bring your own keys (Self-Funded Coup)</h2>
+          <p>Opens after early access. Your keys are stored encrypted on our servers and never sent to the browser, except the Perxona publishable key, which is designed for browsers.</p>
+          <p>Possible? Yes. Pleasant? Not especially. Here is the whole operation, in nine steps:</p>
+          <ol>
+            <li><b>Open an ElevenLabs account</b> and pick a plan that allows commercial use (their Starter plan is $6/month at the time of writing).</li>
+            <li><b>Create an API key</b> limited to text-to-speech, and copy a voice ID you like.</li>
+            <li><b>Open a Perxona account.</b> Their free plan has 20 credits; the paid plan is $25/month at the time of writing.</li>
+            <li><b>Create a Perxona Connect publishable key</b> and add your domain to its allowlist.</li>
+            <li><b>Copy the avatar ID and scene ID</b> you want.</li>
+            <li><b>Open an account with an OpenAI-compatible LLM provider</b> that supports tool calls, add credit, and create a key.</li>
+            <li><b>Paste all of it into your regime's settings.</b> We test each key and tell you which one is wrong.</li>
+            <li><b>Set a spending cap at each of the three vendors</b>, because nobody else is watching them.</li>
+            <li><b>Watch three invoices, three dashboards and three status pages.</b> When one runs dry, your companion goes mute until you notice.</li>
+          </ol>
+          <div class="callout">
+            <b>The honest arithmetic</b>
+            <p>That is roughly $31 a month in vendor plans before your first decree, plus your evenings. Petty Tyrant is $19 a month and we do all nine steps for you. See <a href="/pricing/">pricing</a>.</p>
+          </div>
+        </section>
+
+        <section id="browser-support" class="doc-sec">
+          <span class="doc-kicker" data-supreme="Decree No. 7: compliant browsers only">Compatibility</span>
+          <h2>Browser support</h2>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Feature</th><th>Needs</th></tr></thead>
+              <tbody>
+                <tr><th>Typing a request</th><td>Any modern browser.</td></tr>
+                <tr><th>Voice input</th><td>The browser's speech recognition, which today means Chrome (and Chromium-based browsers that expose it). The Citizen must allow microphone access.</td></tr>
+                <tr><th>Spoken replies</th><td>Audio playback after a click on <b>Talk to this site</b>.</td></tr>
+                <tr><th>Avatar</th><td>A browser that can run the Perxona avatar engine, and your domain on the <a href="#avatar-allowlist">allowlist</a>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>If speech recognition is not available, typing still works everywhere and the Companion answers out loud. On narrow screens the avatar docks to the edge of the page.</p>
+        </section>
+
+        <section id="spa" class="doc-sec">
+          <span class="doc-kicker" data-supreme="Decree No. 8: borders are suggestions">Compatibility</span>
+          <h2>Single-page apps</h2>
+          <p>The Companion works with client-side routing and with ordinary multi-page sites. No framework is required. It works through the DOM and normal events.</p>
+          <ul>
+            <li><b>Hash and history routes.</b> After <code>hashchange</code> or <code>popstate</code> the page is scanned again and merged with the stored Site map. Controls the live page has that the stored map lacks are added in memory under the current route, and nothing is written back. Pinned manifests are the exception: they are used as-is.</li>
+            <li><b>Full page loads.</b> When the Companion navigates to another page of your Site, it keeps the conversation in <code>sessionStorage</code> for that origin, restores it on the next page and carries on with the remaining steps. The session is dropped after 10 minutes of inactivity or when the Citizen presses <b>End</b>. A Citizen who clicks a link themselves is not auto-continued.</li>
+            <li><b>Exploration.</b> It follows hash links and also <code>pushState</code> links when the URL changes without a reload.</li>
+          </ul>
+          <h3>Make your UI easier to operate</h3>
+          <p>The Companion works with any markup, and does best when controls are labelled and states are exposed. These conventions help most:</p>
+          <ul>
+            <li>Give every interactive control a visible label or <code>aria-label</code>, plus a stable <code>data-op="kebab-name"</code>.</li>
+            <li>Tabs: <code>role="tab"</code> with <code>aria-controls</code> and <code>aria-selected</code>. Panels: <code>role="tabpanel"</code>, with an <code>id</code>, and <code>hidden</code> when inactive.</li>
+            <li>Accordions: triggers with <code>aria-expanded</code> and <code>aria-controls</code>. Panels have an <code>id</code> and are <code>hidden</code> when collapsed.</li>
+            <li>Dialogs: <code>role="dialog"</code> with an <code>aria-label</code> and an <code>id</code>, <code>hidden</code> when closed. Openers can use <code>data-target="#dialogId"</code>.</li>
+            <li>Switches: <code>&lt;button role="switch" aria-checked="true|false"&gt;</code>.</li>
+            <li>Destructive buttons: add <code>data-danger</code>.</li>
+            <li>Put content in the initial HTML where you can, so a Scan sees it.</li>
+          </ul>
+        </section>
+
+        <section id="troubleshooting" class="doc-sec">
+          <span class="doc-kicker" data-supreme="Decree No. 9: report disloyal pixels">Help</span>
+          <h2>Troubleshooting</h2>
+          <h4>The avatar does not appear</h4>
+          <p>Check the dock. If it says <b>Avatar unavailable</b>, your domain is probably not on the <a href="#avatar-allowlist">avatar-domain allowlist</a> yet. <a href="/early-access/">Tell us the domain</a>. Typing and voice still work in the meantime.</p>
+          <h4>The microphone does nothing</h4>
+          <p>Voice input needs Chrome's speech recognition and microphone permission. Check the permission in the address bar, or type instead. See <a href="#browser-support">Browser support</a>.</p>
+          <h4>The Companion cannot find a control</h4>
+          <ul>
+            <li>Give the control a visible label or <code>aria-label</code> and a <code>data-op</code>.</li>
+            <li>If it lives in a tab, dialog or menu, run an <a href="#site-maps">Exploration</a> so the Site map knows how to open it.</li>
+            <li>Turn on <a href="#enrichment">Enrichment</a> so it understands synonyms, then rescan.</li>
+            <li>For a multi-step flow, add an <a href="#action-recipes">Action recipe</a>.</li>
+          </ul>
+          <h4>It keeps asking before something harmless</h4>
+          <p>The guardrail also matches on button text such as "submit" or "confirm", and unticking <b>Ask first</b> in the builder does not switch that text match off. Reword the label if the match is wrong for that button. Controls marked <code>data-danger</code> in your HTML always ask.</p>
+          <h4>The Site map is out of date</h4>
+          <p>Run a new Scan or Exploration. Unpinned maps are cached for about a minute. If the Snippet has <code>data-manifest</code> or <code>data-manifest-inline</code>, the map is pinned and will not change until you update the Snippet.</p>
+          <h4>Which Site map is it using?</h4>
+          <p>Add <code>?pxo-debug</code> to the URL and open the browser console. Look for <code>[operator] manifest source: …</code>.</p>
+          <h4>The Exploration stops early</h4>
+          <p>It stops at 4 levels deep, 400 Views or about 60 seconds. Run it again from a different starting page, or describe the missing flow as an Action recipe.</p>
+        </section>
+
+        <section id="limits" class="doc-sec">
+          <span class="doc-kicker" data-supreme="Decree No. 10: even rulers have limits">Reference</span>
+          <h2>Limits</h2>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Limit</th><th>Value</th></tr></thead>
+              <tbody>
+                <tr><th>Exploration</th><td>Depth 4, up to 400 Views, about 60 seconds.</td></tr>
+                <tr><th>Enrichment request</th><td>Up to 512 KB of Site map per run.</td></tr>
+                <tr><th>Inline or pinned maps</th><td>Keep them small. A classic manifest is meant to stay under 8 KB serialised.</td></tr>
+                <tr><th>View outline given to the model</th><td>About 4 KB. Titles come first, and descriptions are dropped from the deepest levels when space runs out.</td></tr>
+                <tr><th>One Decree</th><td>The Companion works in up to 8 rounds of reasoning and tool calls per request. Replies are kept short.</td></tr>
+                <tr><th>Conversation across page loads</th><td>Restored if the session is less than 10 minutes old.</td></tr>
+                <tr><th>Cloud sandbox</th><td>By invitation during early access. Public sites only; each session expires after 10 minutes.</td></tr>
+                <tr><th>Plan allowance</th><td>Plans are metered in Decrees per month. A Decree is one request a Citizen makes. See <a href="/pricing/">pricing</a>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ul>
+            <li>At most 8 model rounds per decree.</li>
+            <li>Spoken replies are capped at 1,200 characters.</li>
+            <li>Planned, not yet enforced: at most 20 decrees per visitor session and 60 per hour per visitor network.</li>
+            <li>Planned, when metering switches on with billing: when a plan's decrees run out, the companion pauses politely; your site is unaffected.</li>
+          </ul>
+          <h3>Known early-access gaps</h3>
+          <ul>
+            <li>The avatar-domain allowlist is manual, see <a href="#avatar-allowlist">above</a>.</li>
+            <li>Site ownership verification is in progress; pin your reviewed map, see <a href="#pinning">pinning</a>.</li>
+            <li>The guardrail is client-side, see <a href="#guardrails">guardrails</a>.</li>
+            <li>The Companion reads and acts on what is visible and reachable in the page. It does not understand content that is only inside images, canvases or cross-origin iframes.</li>
+          </ul>
+          <p>The <a href="/security/">security page</a> lists what we are hardening during early access.</p>
+        </section>
+
+        <section id="faq" class="doc-sec">
+          <span class="doc-kicker" data-supreme="Decree No. 11: frequently obeyed questions">Questions</span>
+          <h2>FAQ</h2>
+          <h4>Do I have to build a Site map?</h4>
+          <p>No. The Snippet alone works, using a passive scan of the page. A saved Site map makes it more accurate and lets it reach things behind tabs and dialogs.</p>
+          <h4>Does it work behind a login?</h4>
+          <p>Yes, through an Exploration run while you are signed in. A Scan only sees public pages.</p>
+          <h4>Can the Companion delete things or take payments?</h4>
+          <p>Not without a fresh yes from the Citizen on each Guarded control. See <a href="#guardrails">guardrails</a> for what that does and does not protect against.</p>
+          <h4>What data leaves the browser?</h4>
+          <p>The Companion reads the page in the browser. The text of the request, the conversation, and the relevant Site map and page content are sent through our server to the language model. Replies are turned into speech by a text-to-speech provider. Speech recognition for voice input is done by the browser. See <a href="/security/">security</a> and <a href="/privacy/">privacy</a> for the data flow and subprocessors.</p>
+          <h4>Can I try it on a site I do not own?</h4>
+          <p>Not during early access. Every site is verified before the companion is switched on, so you can only install it on sites you own. The <a href="/#demo-video">demo video</a> shows it on our demo site.</p>
+          <h4>Can I change the voice or avatar?</h4>
+          <p>Yes, with <code>data-avatar</code>, <code>data-scene</code>, <code>data-voice</code> and <code>data-personality</code>. See <a href="#snippet">Snippet attributes</a>.</p>
+          <h4>What does it cost?</h4>
+          <p>Plans are metered in Decrees per month: Petty Tyrant $19 (300), Supreme Leader $99 (1,500), Galactic Emperor from $799 (15,000), or a free Self-Funded Coup with your own keys. Every verified site starts with a free 14-day trial. See <a href="/pricing/">pricing</a>.</p>
+          <h4>Is there an API or SDK I can call directly?</h4>
+          <p>The Snippet is the supported integration. Exploration is also reachable from the page console as <code>PerxonaOperator.explore()</code>. We do not publish a stable public API yet.</p>
+        </section>
+
+        <div class="cta-band">
+          <div>
+            <h2 data-supreme="Your territory awaits">Ready to rule your UI?</h2>
+            <p>Join early access and we will enable the avatar for your domains.</p>
+          </div>
+          <a class="btn big" href="/early-access/">Get early access</a>
+        </div>
+
+      </div>
+    </article>
+  </div>
+</main>
+
+<footer class="site-foot">
+  <div class="foot-grid">
+    <div class="foot-brand">
+      <a class="brand" href="/">
+        <img src="/assets/blob.svg" alt="" width="28" height="28">
+        <span>Be the Dictator</span>
+      </a>
+      <p data-supreme="Your site, operated by one voice. Mandatory satisfaction, delivered promptly.">Your site, operated by voice. Obedience without the tyranny.</p>
+    </div>
+    <div class="foot-col">
+      <h4>Product</h4>
+      <a href="/#setup">Set up</a>
+      <a href="/#demo-video">Demo video</a>
+      <a href="/pricing/">Pricing</a>
+      <a href="/changelog/">Changelog</a>
+    </div>
+    <div class="foot-col">
+      <h4>Learn</h4>
+      <a href="/docs/">Docs</a>
+      <a href="/presentation/">How it works</a>
+      <a href="/use-cases/">Use cases</a>
+      <a href="/manifesto/">Manifesto</a>
+    </div>
+    <div class="foot-col">
+      <h4>Trust</h4>
+      <a href="/security/">Security</a>
+      <a href="/privacy/">Privacy</a>
+      <a href="/terms/">Terms</a>
+    </div>
+    <div class="foot-col foot-ministry">
+      <h4>Ministry of UX</h4>
+      <label class="supreme-toggle" for="supreme-toggle">
+        <input type="checkbox" class="switch" id="supreme-toggle">
+        <span>
+          <b>Supreme Mode</b>
+          <small id="supreme-status">Normal UX</small>
+        </span>
+      </label>
+      <p class="foot-legal" data-supreme="All citizens report total satisfaction. Reporting otherwise is discouraged.">No citizens were harmed in the clicking of these buttons. Be the Dictator is in early access.</p>
+    </div>
+  </div>
+</footer>
+
+<div class="supreme-toast" id="supreme-toast" role="status" aria-live="polite" hidden>
+  <span aria-hidden="true">👑</span>
+  <span id="supreme-toast-msg">Supreme Mode activated. Approval rating: mandatory.</span>
+</div>
+
+<script src="/assets/chrome.js"></script>
+<script src="/docs/docs.js"></script>
+</body>
+</html>
