@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nimbus Cloud</title>
+<meta name="robots" content="noindex">
 <link rel="stylesheet" href="demo.css">
 </head>
 <body>
@@ -119,8 +120,29 @@
 <div class="overlay" id="change-plan-modal" role="dialog" aria-modal="true" aria-label="Change plan" hidden><div class="modal"><div class="modal-head"><h2>Change plan</h2><button type="button" class="icon-btn" aria-label="Close" data-close data-op="close-change-plan-modal">&times;</button></div><div class="modal-body"><p class="muted">Choose a billing cycle for your Pro plan.</p><div class="radio-card"><input type="radio" id="r-billing-monthly" name="billing-cycle" value="monthly" data-op="billing-monthly" checked><label for="r-billing-monthly">Monthly <span class="muted">&yen;4,800 / month</span></label></div><div class="radio-card"><input type="radio" id="r-billing-annual" name="billing-cycle" value="annual" data-op="billing-annual"><label for="r-billing-annual">Annual <span class="muted">&yen;48,000 / year (save 17%)</span></label></div></div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-op="billing-cancel" data-close>Cancel</button><button type="button" class="btn btn-primary" data-op="billing-confirm" data-danger>Confirm</button></div></div></div>
 <div class="overlay" id="create-key-modal" role="dialog" aria-modal="true" aria-label="Create API key" hidden><div class="modal"><div class="modal-head"><h2>Create API key</h2><button type="button" class="icon-btn" aria-label="Close" data-close data-op="close-create-key-modal">&times;</button></div><div class="modal-body"><div class="field"><label for="f-key-name">Key name</label><input id="f-key-name" name="key-name" type="text" data-op="key-name" placeholder="e.g. Staging server"></div><div class="field"><label for="f-key-scope">Scope</label><select id="f-key-scope" name="key-scope" data-op="key-scope"><option value="read-only" selected>read-only</option><option value="read-write">read-write</option><option value="admin">admin</option></select></div><p class="muted">Admin keys can manage billing and members.</p></div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-op="key-cancel" data-close>Cancel</button><button type="button" class="btn btn-primary" data-op="key-create" data-danger>Create</button></div></div></div>
 <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+<div class="btd-gate" id="btd-gate" role="dialog" aria-modal="true" aria-labelledby="btd-gate-title" hidden>
+<div class="btd-gate-card">
+<h2 id="btd-gate-title">This demo runs on real, paid machinery.</h2>
+<p class="btd-gate-text">During early access the live demo is open to invited guests. Everyone else gets the newsreel.</p>
+<figure class="demo-video" data-demo-video>
+  <video controls preload="none" playsinline poster="/assets/video/demo-poster.jpg">
+    <source src="/assets/video/demo.mp4" type="video/mp4">
+    <track kind="captions" srclang="en" label="English" src="/assets/video/demo.en.vtt" default>
+  </video>
+  <figcaption>Recorded on our demo site, Nimbus Cloud. Voice input in Chrome; the companion's replies are generated live.</figcaption>
+  <div class="demo-video-fallback" hidden>
+    <p>The newsreel is still in the edit. Want a live briefing instead?</p>
+    <a class="btn sm" href="/early-access/?plan=unsure">Request a live briefing</a>
+  </div>
+</figure>
+<form class="btd-gate-form" id="btd-gate-form" autocomplete="off">
+<label for="btd-gate-code">Access code</label>
+<div class="btd-gate-row"><input id="btd-gate-code" name="code" type="password" required autocomplete="off" spellcheck="false"><button type="submit" class="btn btn-primary">Enter the palace</button></div>
+<p class="btd-gate-error" id="btd-gate-error" role="alert" hidden></p>
+</form>
+<p class="btd-gate-foot"><a href="/early-access/">Request early access</a> &middot; <a href="/">Back to Be the Dictator</a></p>
+</div>
+</div>
 <script src="demo.js"></script>
-<script src="/sdk/operator.js" data-manifest="/demo/manifest.json" data-voice-mode="eleven"
-  data-voice="g7LVvkPWALzPxOQbF6OE" data-greeting="Hey! Want me to find something for you?" async></script>
 </body>
 </html>

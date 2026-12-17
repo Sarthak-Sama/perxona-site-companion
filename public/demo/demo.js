@@ -214,3 +214,72 @@
 
   route();
 })();
+
+/* ---------- access gate: operator.js (live LLM, TTS, Perxona) loads only after a valid access code ---------- */
+(function () {
+  'use strict';
+  var KEY = 'btd-demo';
+  function loadOperator() {
+    if (document.querySelector('script[data-btd-operator]')) return;
+    var s = document.createElement('script');
+    s.src = '/sdk/operator.js';
+    s.setAttribute('data-manifest', '/demo/manifest.json');
+    s.setAttribute('data-voice-mode', 'eleven');
+    s.setAttribute('data-voice', 'g7LVvkPWALzPxOQbF6OE');
+    s.setAttribute('data-greeting', 'Hey! Want me to find something for you?');
+    s.setAttribute('data-btd-operator', '');
+    s.async = true;
+    document.body.appendChild(s);
+  }
+  var seen = false;
+  try { seen = sessionStorage.getItem(KEY) === '1'; } catch (e) {}
+  // Local e2e scripts open /demo/?pxo-debug (or ?pxo-e2e); the bypass is honoured on localhost only.
+  var local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  if (seen || (local && /[?&]pxo-(debug|e2e)\b/.test(location.search))) { loadOperator(); return; }
+
+  var gate = document.getElementById('btd-gate');
+  if (!gate) { return; }
+  gate.hidden = false;
+  document.documentElement.classList.add('btd-gated');
+  var form = document.getElementById('btd-gate-form'), input = document.getElementById('btd-gate-code'), err = document.getElementById('btd-gate-error');
+  var btn = form.querySelector('button[type="submit"]'), busy = false;
+  try { input.focus(); } catch (e) {}
+
+  // Video fallback: hide the player and show the "still in the edit" note when the file is missing or errors.
+  Array.prototype.forEach.call(gate.querySelectorAll('[data-demo-video]'), function (fig) {
+    var video = fig.querySelector('video'), fb = fig.querySelector('.demo-video-fallback');
+    if (!video || !fb) return;
+    var fall = function () { video.hidden = true; fb.hidden = false; };
+    video.addEventListener('error', fall, true);
+    var src = video.querySelector('source');
+    if (src) src.addEventListener('error', fall);
+    fetch('/assets/video/demo.mp4', { method: 'HEAD' }).then(function (r) {
+      if (!r.ok || !/video/i.test(r.headers.get('content-type') || '')) fall();
+    }).catch(fall);
+  });
+
+  function showError(msg) { err.textContent = msg; err.hidden = false; }
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (busy) return;
+    var code = input.value.trim();
+    if (!code) { showError("That code isn't on the guest list."); return; }
+    busy = true; btn.disabled = true; err.hidden = true;
+    fetch('/api/demo-access', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code }) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { status: r.status, d: d }; }); })
+      .then(function (res) {
+        if (res.d && res.d.ok === true) {
+          try { sessionStorage.setItem(KEY, '1'); } catch (e2) {}
+          gate.hidden = true;
+          document.documentElement.classList.remove('btd-gated');
+          loadOperator();
+        } else if (res.status === 503) {
+          showError('The live demo is not open yet. Watch the newsreel or request early access.');
+        } else {
+          showError((res.d && res.d.error) || "That code isn't on the guest list.");
+        }
+      })
+      .catch(function () { showError('Could not reach the palace gates. Try again in a moment.'); })
+      .then(function () { busy = false; btn.disabled = false; });
+  });
+})();

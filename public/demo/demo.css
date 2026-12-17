@@ -142,3 +142,23 @@ html[data-theme="dark"] .toast{background:#e8ebf2;color:#0f1218}
 
 @media(max-width:1100px){.cols-4{grid-template-columns:repeat(2,minmax(0,1fr))}.cols-3{grid-template-columns:1fr 1fr}.span-2{grid-column:span 2}.search{display:none}}
 @media(max-width:860px){.shell{grid-template-columns:1fr}.sidebar{position:static;height:auto;max-height:220px;border-right:0;border-bottom:1px solid var(--border)}.cols-2,.cols-3,.cols-4,.form-grid{grid-template-columns:1fr}.span-2{grid-column:auto}.main{padding:16px 16px 120px}.topnav{display:none}.toasts{left:16px}}
+
+/* Access gate (self-contained: /demo/ does not load pages.css) */
+html.btd-gated,html.btd-gated body{overflow:hidden}
+.btd-gate{position:fixed;inset:0;z-index:1000;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 16px;background:rgba(15,18,24,.78);backdrop-filter:blur(6px)}
+.btd-gate-card{width:100%;max-width:640px;margin:auto;background:var(--surface);color:var(--text);border:2px solid var(--text);border-radius:var(--radius);box-shadow:6px 6px 0 var(--accent);padding:24px}
+.btd-gate-card h2{font-size:1.4rem;margin-bottom:6px}
+.btd-gate-text{margin:0 0 16px;color:var(--muted)}
+.btd-gate .demo-video{position:relative;margin:0 0 16px;max-width:960px}
+.btd-gate .demo-video video{display:block;width:100%;aspect-ratio:16/9;background:#0b0d12;border:2px solid var(--text);border-radius:var(--radius)}
+.btd-gate .demo-video figcaption{margin-top:6px;font-size:.8rem;color:var(--muted)}
+.btd-gate .demo-video-fallback{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;aspect-ratio:16/9;padding:16px;text-align:center;background:var(--accent-soft);border:2px solid var(--text);border-radius:var(--radius)}
+.btd-gate .demo-video-fallback p{margin:0;font-weight:600}
+.btd-gate .btn.sm{height:32px;padding:0 12px;font-size:.85rem}
+.btd-gate-form label{display:block;margin-bottom:6px;font-weight:600;font-size:.9rem}
+.btd-gate-row{display:flex;gap:8px}
+.btd-gate-row input{flex:1;min-width:0;height:var(--ctl-h);padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit}
+.btd-gate-error{margin:8px 0 0;color:var(--danger);font-size:.9rem}
+.btd-gate-foot{margin:14px 0 0;font-size:.85rem;color:var(--muted)}
+@media (max-width:520px){.btd-gate-row{flex-direction:column}.btd-gate-card{padding:16px}}
+
