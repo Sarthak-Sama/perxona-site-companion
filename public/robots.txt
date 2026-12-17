@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /fixtures/
+Disallow: /demo-zero/
+
+# Placeholder origin: replace bethedictator.example with the real domain before launch.
+Sitemap: https://bethedictator.example/sitemap.xml

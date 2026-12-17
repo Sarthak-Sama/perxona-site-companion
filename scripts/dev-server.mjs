@@ -51,7 +51,12 @@ createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
     res.end(data);
   } catch (e) {
-    if (e.code === 'ENOENT') { res.writeHead(404).end('not found'); return; }
+    if (e.code === 'ENOENT') {
+      // Like Vercel: unknown paths get public/404.html when it exists.
+      const page = await readFile(join(root, 'public', '404.html')).catch(() => null);
+      if (page) { res.writeHead(404, { 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-store' }).end(page); return; }
+      res.writeHead(404).end('not found'); return;
+    }
     console.error(e);
     res.writeHead(500).end(String(e.message));
   }

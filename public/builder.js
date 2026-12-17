@@ -16,21 +16,7 @@ const scrollTo = (el, block = 'start') => el.scrollIntoView({ behavior: reduced(
 const originOf = (raw) => { try { const u = new URL(String(raw).trim()); return /^https?:$/.test(u.protocol) ? u.origin : ''; } catch { return ''; } };
 const hostOf = (raw) => { try { return new URL(raw).host; } catch { return raw; } };
 
-// ---- Theme: follows the system, with a manual override ----
-const root = document.documentElement;
-const sysDark = matchMedia('(prefers-color-scheme: dark)');
-function applyTheme(t) {
-  if (t) root.dataset.theme = t; else delete root.dataset.theme;
-  root.dataset.dark = (t ? t === 'dark' : sysDark.matches) ? '1' : '0';
-}
-let theme = ''; try { theme = localStorage.getItem('pxo-theme') || ''; } catch {}
-applyTheme(theme);
-sysDark.addEventListener?.('change', () => applyTheme(theme));
-$('theme-btn').addEventListener('click', () => {
-  theme = root.dataset.dark === '1' ? 'light' : 'dark';
-  applyTheme(theme);
-  try { localStorage.setItem('pxo-theme', theme); } catch {}
-});
+// Theme, mobile menu, Supreme Mode and scroll reveal live in /assets/chrome.js.
 
 // ---- The companion: eyes follow the pointer everywhere ----
 const faces = [...document.querySelectorAll('.peeker, .stage-blob, .mb-face')];
@@ -135,7 +121,12 @@ const scan = {
   },
 };
 
-function station(id, state) { $(id).dataset.state = state; }
+function station(id, state) {
+  $(id).dataset.state = state;
+  const stepMap = { 'st-scan': 'scan', 'st-map': 'map', 'st-install': 'install' };
+  const step = document.querySelector(`#setup-steps [data-step="${stepMap[id]}"]`);
+  if (step) step.dataset.state = state;
+}
 
 // ---- Avatar, scene and voice (smart defaults; they can be changed any time) ----
 const niceAvatar = (n) => { const s = String(n).replace(/^cc\w*?_/, '').replace(/_/g, ' ').trim() || String(n); return s[0].toUpperCase() + s.slice(1); };
@@ -187,8 +178,11 @@ $('avatar-next').addEventListener('click', () => browseAvatars(1));
 async function loadCatalog() {
   try {
     const response = await fetch(`${API}/api/avatars`);
-    if (!response.ok) throw new Error('Avatar catalog unavailable');
-    const { avatars = [], scenes = [], defaultAvatarId: configuredDefault } = await response.json();
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data || !Array.isArray(data.avatars)) {
+      throw new Error('Avatar catalog unavailable');
+    }
+    const { avatars = [], scenes = [], defaultAvatarId: configuredDefault } = data;
     avatarCatalog = avatars.filter((a) => a.id).map((a) => ({ ...a, name: niceAvatar(a.name ?? a.id) }));
     defaultAvatarId = configuredDefault ?? avatarCatalog[0]?.id ?? '';
     const defaultAvatar = avatarCatalog.find((a) => a.id === defaultAvatarId);
@@ -198,23 +192,25 @@ async function loadCatalog() {
     $('avatar-nav').hidden = avatarCatalog.length <= (defaultAvatar ? 1 : 0);
     renderAvatarPreview();
   } catch {
-    $('avatar-status').textContent = 'Avatar catalog unavailable.';
+    $('avatar-status').textContent = 'Avatar catalog unavailable offline — default companion will be used.';
   }
 }
 async function loadVoices() {
   try {
     const r = await fetch(`${API}/api/voices`);
-    const { voices = [], error } = await r.json();
-    if (!r.ok) throw new Error(error);
+    const data = await r.json().catch(() => null);
+    if (!r.ok || !data || !Array.isArray(data.voices)) {
+      throw new Error(data?.error || 'Voice list unavailable');
+    }
     $('voice').innerHTML = '';
-    for (const v of voices) {
+    for (const v of data.voices) {
       const [first, ...rest] = String(v.name).split(' - ');
       const acc = v.labels?.accent ? ` (${v.labels.accent})` : '';
       $('voice').append(new Option(`${first}${rest.length ? `: ${rest.join(' - ')}` : ''}${acc}`, v.voice_id));
     }
-  } catch (e) {
+  } catch {
     $('voice').innerHTML = '<option value="">Default voice</option>';
-    setStatus('voice-status', `Could not list voices: ${e.message}`, true);
+    setStatus('voice-status', 'Voice list unavailable offline — default voice will be used.');
   }
 }
 
@@ -678,8 +674,17 @@ const M = { app: $('m-app'), spot: $('m-spot'), cur: $('m-cursor'), say: $('m-sa
 let run = 0;
 const q = (s) => mini.querySelector(s);
 function rel(el) {
-  const a = mini.getBoundingClientRect(), b = el.getBoundingClientRect();
-  return { x: b.left - a.left, y: b.top - a.top, w: b.width, h: b.height };
+  let x = 0, y = 0, cur = el;
+  while (cur && cur !== mini) {
+    x += cur.offsetLeft;
+    y += cur.offsetTop;
+    cur = cur.offsetParent;
+    if (cur && cur !== mini) {
+      x += cur.clientLeft - cur.scrollLeft;
+      y += cur.clientTop - cur.scrollTop;
+    }
+  }
+  return { x, y, w: el.offsetWidth, h: el.offsetHeight };
 }
 function say(t) {
   M.say.textContent = t;
@@ -715,17 +720,29 @@ function pane(name) {
 }
 function resetMini() { pane('profile'); spot(null); $('m-pop').classList.remove('on'); M.yn.hidden = true; }
 
+const darkCmdBtn = document.querySelector('.cmd[data-cmd="dark"]');
+function syncDarkCmdLabel() {
+  if (!darkCmdBtn) return;
+  const isDark = M.app.classList.contains('dark');
+  darkCmdBtn.textContent = isDark ? 'Switch to light mode' : 'Switch to dark mode';
+}
 const SCENES = {
-  async dark(id) {
-    const dark = M.app.classList.contains('dark');
-    say(`${dark ? 'Light' : 'Dark'} mode lives under Appearance. Opening it.`);
+  async dark(id, forceDark) {
+    const targetDark = typeof forceDark === 'boolean' ? forceDark : !M.app.classList.contains('dark');
+    if (typeof forceDark === 'boolean' && M.app.classList.contains('dark') === targetDark) {
+      M.app.classList.toggle('dark', !targetDark);
+      $('m-dark').classList.toggle('on', !targetDark);
+    }
+    say(`${targetDark ? 'Dark' : 'Light'} mode lives under Appearance. Opening it.`);
     const nav = q('.m-nav[data-pane="appearance"]');
     await pointAt(nav, id); spot(nav); await tap(nav, id); pane('appearance'); await wait(350, id);
-    const sw = $('m-dark'); sw.classList.toggle('on', dark);
+    const sw = $('m-dark'); sw.classList.toggle('on', !targetDark);
     await pointAt(sw, id); spot(sw.parentElement); await tap(sw, id);
-    sw.classList.toggle('on', !dark); M.app.classList.toggle('dark', !dark);
-    say(`Done. ${dark ? 'Light' : 'Dark'} mode is on.`);
+    sw.classList.toggle('on', targetDark); M.app.classList.toggle('dark', targetDark);
+    syncDarkCmdLabel();
+    say(`Done. ${targetDark ? 'Dark' : 'Light'} mode is on.`);
   },
+  light(id) { return SCENES.dark(id, false); },
   async blocked(id) {
     say('Blocked accounts are in Privacy. Let me look.');
     const nav = q('.m-nav[data-pane="privacy"]');
@@ -754,11 +771,11 @@ const SCENES = {
     M.yn.hidden = false;
   },
 };
-async function play(name) {
+async function play(name, arg) {
   const id = ++run;
   document.querySelectorAll('.cmd').forEach((b) => b.classList.toggle('on', b.dataset.cmd === name));
   resetMini();
-  try { await SCENES[name](id); } catch {}
+  try { await SCENES[name](id, arg); } catch {}
   if (id === run) document.querySelectorAll('.cmd').forEach((b) => b.classList.remove('on'));
 }
 M.yn.addEventListener('click', async (e) => {
@@ -777,8 +794,8 @@ $('ask-form').addEventListener('submit', (e) => {
   e.preventDefault(); userTouched = true;
   const t = $('ask').value.toLowerCase().trim(); if (!t) return $('ask').focus();
   $('ask').value = '';
-  const name = /dark|light|night|theme/.test(t) ? 'dark' : /block/.test(t) ? 'blocked' : /cancel|plan|billing|subscri|unsubscri/.test(t) ? 'cancel' : /big|large|size|text|font|read/.test(t) ? 'bigger' : '';
-  if (name) return play(name);
+  const name = /light/.test(t) ? 'light' : /dark|night|theme/.test(t) ? 'dark' : /block/.test(t) ? 'blocked' : /cancel|plan|billing|subscri|unsubscri/.test(t) ? 'cancel' : /big|large|size|text|font|read/.test(t) ? 'bigger' : '';
+  if (name) return play(name, name === 'dark' ? true : undefined);
   ++run; resetMini();
   say('In this demo I only know a few tricks. Try dark mode, blocked accounts, text size or your plan. On your site I learn all of it.');
 });
@@ -795,3 +812,39 @@ loadCatalog();
 loadVoices();
 // One orchestrated moment: the demo plays itself once unless the visitor gets there first.
 if (!reduced()) setTimeout(() => { if (!userTouched) play('dark'); }, 1600);
+
+// ---- Royal decree ticker ----
+const DECREES = [
+  'Now with 100% mandatory approval rating.',
+  'Veni, Vidi, Clicki.',
+  "L'interface, c'est moi.",
+  'Your UX is under new management.',
+  'Et tu, Cookie Banner?',
+  'A polite coup against buried settings.',
+  'Short on clicks, big on conquest.',
+];
+const decreeTicker = $('decree-ticker');
+const decreeText = $('decree-text');
+if (decreeTicker && decreeText) {
+  let decreeIdx = 0;
+  let decreePaused = false;
+  const showDecree = (nextIdx, animate = true) => {
+    decreeIdx = (nextIdx + DECREES.length) % DECREES.length;
+    decreeText.textContent = DECREES[decreeIdx];
+    if (animate && !reduced()) {
+      decreeTicker.classList.remove('pop');
+      void decreeTicker.offsetWidth;
+      decreeTicker.classList.add('pop');
+    }
+  };
+  decreeTicker.addEventListener('click', () => showDecree(decreeIdx + 1));
+  decreeTicker.addEventListener('pointerenter', () => { decreePaused = true; });
+  decreeTicker.addEventListener('pointerleave', () => { decreePaused = false; });
+  decreeTicker.addEventListener('focus', () => { decreePaused = true; });
+  decreeTicker.addEventListener('blur', () => { decreePaused = false; });
+  if (!reduced()) {
+    setInterval(() => {
+      if (!decreePaused && !document.hidden) showDecree(decreeIdx + 1, false);
+    }, 6500);
+  }
+}

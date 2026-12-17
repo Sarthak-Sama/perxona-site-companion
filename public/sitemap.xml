@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Placeholder origin: replace https://bethedictator.example with the real domain before launch. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://bethedictator.example/</loc></url>
+  <url><loc>https://bethedictator.example/pricing/</loc></url>
+  <url><loc>https://bethedictator.example/docs/</loc></url>
+  <url><loc>https://bethedictator.example/use-cases/</loc></url>
+  <url><loc>https://bethedictator.example/manifesto/</loc></url>
+  <url><loc>https://bethedictator.example/changelog/</loc></url>
+  <url><loc>https://bethedictator.example/security/</loc></url>
+  <url><loc>https://bethedictator.example/privacy/</loc></url>
+  <url><loc>https://bethedictator.example/terms/</loc></url>
+  <url><loc>https://bethedictator.example/early-access/</loc></url>
+  <url><loc>https://bethedictator.example/presentation/</loc></url>
+</urlset>
