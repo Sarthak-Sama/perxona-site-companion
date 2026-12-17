@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Talk to a website | Be the Dictator</title>
+  <meta name="robots" content="noindex">
   <link rel="icon" href="/assets/blob.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
   <script src="./app.js" defer></script>
@@ -11,9 +12,16 @@
 </head>
 <body>
   <main class="shell">
-    <header class="brand">
-      <img src="/assets/blob.svg" alt="" width="28" height="28">
-      <span>Be the Dictator</span>
+    <header class="hosted-top">
+      <a class="brand" href="/" aria-label="Back to Be the Dictator home">
+        <img src="/assets/blob.svg" alt="" width="28" height="28">
+        <span>Be the Dictator</span>
+      </a>
+      <nav class="hosted-nav" aria-label="Site navigation">
+        <a href="/">← Back to Be the Dictator</a>
+        <a href="/#demo-video">Watch demo</a>
+        <a href="/pricing/">Pricing</a>
+      </nav>
     </header>
     <section class="workspace" aria-label="Website voice demo">
       <form id="site-form" class="site-form">
