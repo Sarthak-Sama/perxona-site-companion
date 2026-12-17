@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Security | Be the Dictator</title>
+<meta name="description" content="What the Be the Dictator companion can and can't do, where data flows, who processes it, and what we are still hardening in early access.">
+<link rel="canonical" href="https://bethedictator.example/security/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Be the Dictator">
+<meta property="og:title" content="Security | Be the Dictator">
+<meta property="og:description" content="What the Be the Dictator companion can and can't do, where data flows, who processes it, and what we are still hardening in early access.">
+<meta property="og:url" content="https://bethedictator.example/security/">
+<meta property="og:image" content="https://bethedictator.example/assets/blob.svg">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Security | Be the Dictator">
+<meta name="twitter:description" content="What the Be the Dictator companion can and can't do, where data flows, who processes it, and what we are still hardening in early access.">
+<meta name="twitter:image" content="https://bethedictator.example/assets/blob.svg">
+<link rel="icon" href="/assets/blob.svg" type="image/svg+xml">
+<script>
+  try {
+    const t = localStorage.getItem('pxo-theme');
+    if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+    const sys = matchMedia('(prefers-color-scheme: dark)').matches;
+    document.documentElement.dataset.dark = (t ? t === 'dark' : sys) ? '1' : '0';
+  } catch {}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/assets/theme.css">
+<link rel="stylesheet" href="/assets/pages.css">
+<link rel="stylesheet" href="/security/trust.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M5 7.5h14M5 12h14M5 16.5h14"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></symbol>
+  <symbol id="i-crown" viewBox="0 0 24 24"><path d="M4 17.5L5.8 7.5l6.2 4.5 6.2-4.5 1.8 10z"/><path d="M4 19.5h16"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="M8.5 8l-4 4 4 4M15.5 8l4 4-4 4M13.5 5.5l-3 13"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V11M11 10.5v-6a1.5 1.5 0 0 1 3 0v6M14 10.5V6a1.5 1.5 0 0 1 3 0v8.5c0 3.6-2.4 6-6 6-2.6 0-4-1.2-5.4-3.2L3.7 14.6a1.5 1.5 0 0 1 2.4-1.8L8 15"/></symbol>
+  <symbol id="i-page" viewBox="0 0 24 24"><path d="M6.5 3.5H14l4.5 4.5v11a1.5 1.5 0 0 1-1.5 1.5H6.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M14 3.5V8h4.5"/></symbol>
+  <symbol id="blob" viewBox="0 0 120 120">
+    <path class="blob-body" d="M60 8c26 0 50 16 50 50 0 30-20 54-50 54S10 90 10 60C10 28 34 8 60 8z"/>
+    <path class="blob-moustache" d="M52 68h16l2 8q-10 2-20 0z"/>
+  </symbol>
+</svg>
+<a class="skip-link" href="#main">Skip to content</a>
+<nav class="nav" aria-label="Primary">
+  <a class="brand" href="/" aria-label="Be the Dictator home">
+    <img src="/assets/blob.svg" alt="" width="28" height="28">
+    <span>Be the Dictator</span>
+  </a>
+  <div class="nav-links">
+    <a href="/#setup">Product</a>
+    <a href="/docs/">Docs</a>
+    <a href="/pricing/">Pricing</a>
+    <a href="/use-cases/">Use cases</a>
+    <a class="nav-cta" href="/#demo-video">Watch demo</a>
+    <button class="theme-btn" id="theme-btn" type="button" aria-label="Switch colour theme"><svg class="ico i-moon"><use href="#i-moon"/></svg><svg class="ico i-sun"><use href="#i-sun"/></svg></button>
+    <a class="btn sm" href="/early-access/">Get early access</a>
+    <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Toggle navigation menu"><svg class="ico i-menu"><use href="#i-menu"/></svg><svg class="ico i-close"><use href="#i-close"/></svg></button>
+  </div>
+</nav>
+<div class="mobile-menu" id="mobile-menu" hidden>
+  <a href="/#setup">Product</a>
+  <a href="/docs/">Docs</a>
+  <a href="/pricing/">Pricing</a>
+  <a href="/use-cases/">Use cases</a>
+  <a href="/#demo-video">Watch demo</a>
+  <a class="btn" href="/early-access/">Get early access</a>
+</div>
+<main id="main">
+<header class="page-hero left">
+  <span class="eyebrow" data-supreme="Ministry of Internal Security, Department of Candour">Ministry of Transparency</span>
+  <h1>What the companion can do, and what we do with your data</h1>
+  <p class="lede">Be the Dictator is an AI support companion that does the clicking for your visitors. This page says plainly what it can and cannot do, where data goes, who processes it, and which parts of early access we are still hardening.</p>
+</header>
+
+<div class="page-main">
+  <ul class="trust-toc" aria-label="On this page">
+    <li><a href="#capabilities">What it can and can't do</a></li>
+    <li><a href="#guarded">Guarded controls</a></li>
+    <li><a href="#data-flow">Data flow</a></li>
+    <li><a href="#subprocessors">Subprocessors</a></li>
+    <li><a href="#storage">What we store</a></li>
+    <li><a href="#hardening">Hardening in progress</a></li>
+    <li><a href="#disclosure">Report a vulnerability</a></li>
+  </ul>
+
+  <aside class="callout warn">
+    <b>Early access</b>
+    <p>Be the Dictator is in early access. Some protections that a mature product has are still being built, and we list them in <a href="#hardening">Early-access hardening in progress</a>. If you need a formal security review, a data processing agreement or a questionnaire answered, <a href="mailto:hello@bethedictator.example?subject=Security%20review">email us</a> and we will tell you honestly where we are.</p>
+  </aside>
+
+  <section class="section trust-section" id="capabilities">
+    <h2>What the companion can and can't do</h2>
+    <p class="sec-sub">The companion is a script on your site. It acts inside the visitor's own browser tab, with the visitor's own permissions, and nothing more.</p>
+    <div class="can-grid">
+      <div class="card">
+        <h3>It can</h3>
+        <ul>
+          <li><b>Read what is on the page.</b> It looks at visible controls, headings and a short excerpt of visible text so it can answer and find things.</li>
+          <li><b>Operate controls on your site.</b> Click, toggle, fill, select, open tabs, accordions, dialogs and drawers, and navigate between views of the same site.</li>
+          <li><b>Highlight as it talks.</b> It points at the control it is describing.</li>
+          <li><b>Follow your action recipes.</b> If you wrote a named sequence of steps, it can run it.</li>
+          <li><b>Ask first.</b> Before a guarded control, it asks the visitor for a fresh yes.</li>
+        </ul>
+      </div>
+      <div class="card cannot">
+        <h3>It can't</h3>
+        <ul>
+          <li><b>Act as anyone else.</b> It has the same access as the visitor in that tab. It cannot do anything the visitor could not do by hand.</li>
+          <li><b>Leave your site.</b> It operates the page it is installed on. The cloud sandbox is locked to the site being tried.</li>
+          <li><b>See other tabs, other sites or the visitor's files.</b></li>
+          <li><b>Hear anything without permission.</b> Voice input uses the browser's speech recognition and needs the visitor to allow microphone access. Typing works everywhere.</li>
+          <li><b>Press guarded controls on its own.</b> See below, with the honest caveat.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section trust-section" id="guarded">
+    <h2>Guarded controls</h2>
+    <p class="sec-sub">The guardrail that stops the companion from doing something destructive without a clear yes.</p>
+    <div class="prose">
+      <p>A control is <strong>guarded</strong> when you mark it as dangerous in the site map or with <code>data-danger</code>, or when its label looks destructive (for example delete, remove, cancel, unsubscribe, pay, submit, revoke or create key). The companion will not operate a guarded control until the visitor has said yes in the last 20 seconds, by voice or by clicking the on-screen Confirm chip. The model saying "confirmed" is not enough.</p>
+      <p>You can also raise a hand on any control yourself, so the companion always asks before touching it.</p>
+    </div>
+    <aside class="callout danger">
+      <b>This is a safety feature, not a security boundary</b>
+      <p>The confirmation check runs in the visitor's browser, in the same page as your own scripts. It stops <em>the companion</em> from acting without a yes. It does not stop other scripts on the page, or a determined visitor, from clicking anything. Keep your real authorisation checks on your server, exactly as you would without us. Do not rely on the companion for access control.</p>
+    </aside>
+  </section>
+
+  <section class="section trust-section" id="data-flow">
+    <h2>Data flow</h2>
+    <p class="sec-sub">Follow one decree from the citizen's voice to the companion's reply.</p>
+
+    <div class="flow-wrap" role="img" aria-labelledby="flow-title flow-desc" tabindex="0">
+      <svg viewBox="0 0 960 380" xmlns="http://www.w3.org/2000/svg" focusable="false">
+        <title id="flow-title">Data flow of one request</title>
+        <desc id="flow-desc">The citizen speaks or types. The browser's speech recognition turns voice into text. The text goes to our agent proxy on Vercel and on to the language model provider. The reply text comes back through the proxy, is sent to text-to-speech at ElevenLabs, and the audio plays through the Perxona avatar in the page.</desc>
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1l8 4-8 4z" class="arrow-head"/></marker>
+        </defs>
+
+        <text class="lane" x="20" y="28">1. The request</text>
+        <text class="lane" x="20" y="246">2. The reply</text>
+
+        <!-- Row 1 -->
+        <g>
+          <rect class="node browser" x="20" y="44" width="190" height="96" rx="20"/>
+          <text class="t-title" x="36" y="74">Citizen</text>
+          <text class="t-sub" x="36" y="96">Speaks, or types</text>
+          <text class="t-sub" x="36" y="114">in your page</text>
+        </g>
+        <path class="arrow" d="M212 92h44" marker-end="url(#ah)"/>
+        <g>
+          <rect class="node browser" x="258" y="44" width="190" height="96" rx="20"/>
+          <text class="t-title" x="274" y="74">Speech to text</text>
+          <text class="t-sub" x="274" y="96">Browser speech</text>
+          <text class="t-sub" x="274" y="114">recognition (Chrome)</text>
+        </g>
+        <path class="arrow" d="M450 92h44" marker-end="url(#ah)"/>
+        <g>
+          <rect class="node ours" x="496" y="44" width="190" height="96" rx="20"/>
+          <text class="t-title on-sun" x="512" y="74">Agent proxy</text>
+          <text class="t-sub on-sun" x="512" y="96">Our API on Vercel.</text>
+          <text class="t-sub on-sun" x="512" y="114">Sends text, not audio</text>
+        </g>
+        <path class="arrow" d="M688 92h44" marker-end="url(#ah)"/>
+        <g>
+          <rect class="node third" x="734" y="44" width="206" height="96" rx="20"/>
+          <text class="t-title" x="750" y="74">LLM provider</text>
+          <text class="t-sub" x="750" y="96">OpenAI-compatible</text>
+          <text class="t-sub" x="750" y="114">gateway; returns a reply</text>
+        </g>
+
+        <!-- Hand-off from LLM back down to row 2 -->
+        <path class="arrow" d="M837 142v50H115v44" marker-end="url(#ah)"/>
+        <text class="note" x="480" y="184" text-anchor="middle">reply text streams back through the proxy to the browser</text>
+
+        <!-- Row 2 -->
+        <g>
+          <rect class="node browser" x="20" y="252" width="190" height="96" rx="20"/>
+          <text class="t-title" x="36" y="282">Reply text</text>
+          <text class="t-sub" x="36" y="304">Arrives in the</text>
+          <text class="t-sub" x="36" y="322">visitor's browser</text>
+        </g>
+        <path class="arrow" d="M212 300h44" marker-end="url(#ah)"/>
+        <g>
+          <rect class="node ours" x="258" y="252" width="190" height="96" rx="20"/>
+          <text class="t-title on-sun" x="274" y="282">TTS proxy</text>
+          <text class="t-sub on-sun" x="274" y="304">Our API on Vercel.</text>
+          <text class="t-sub on-sun" x="274" y="322">Sends the reply text</text>
+        </g>
+        <path class="arrow" d="M450 300h44" marker-end="url(#ah)"/>
+        <g>
+          <rect class="node third" x="496" y="252" width="190" height="96" rx="20"/>
+          <text class="t-title" x="512" y="282">Text to speech</text>
+          <text class="t-sub" x="512" y="304">ElevenLabs returns</text>
+          <text class="t-sub" x="512" y="322">audio of the reply</text>
+        </g>
+        <path class="arrow" d="M688 300h44" marker-end="url(#ah)"/>
+        <g>
+          <rect class="node third" x="734" y="252" width="206" height="96" rx="20"/>
+          <text class="t-title" x="750" y="282">Perxona avatar</text>
+          <text class="t-sub" x="750" y="304">Rendered in your page,</text>
+          <text class="t-sub" x="750" y="322">lip-synced to the audio</text>
+        </g>
+      </svg>
+    </div>
+
+    <ul class="flow-legend" aria-label="Diagram key">
+      <li><i class="browser"></i> Runs in the visitor's browser</li>
+      <li><i class="ours"></i> Our servers</li>
+      <li><i class="third"></i> Third-party subprocessor</li>
+    </ul>
+
+    <ol class="flow-steps">
+      <li><b>Citizen speaks or types.</b> Voice input is optional and needs microphone permission. Typing works in every browser.</li>
+      <li><b>Speech recognition runs in the browser.</b> We use the browser's built-in speech recognition (Chrome). Your browser's vendor handles that audio under its own terms. Our servers never receive the audio.</li>
+      <li><b>The text goes to our agent proxy.</b> Each model call carries the visitor's words, the conversation so far, a snapshot of the controls on the page, and the site map. It is forwarded to the language model provider, and the streamed reply comes back.</li>
+      <li><b>The companion acts.</b> Tool calls (click, fill, navigate) are executed in the visitor's browser by our script, not on our servers.</li>
+      <li><b>The reply is spoken.</b> The reply text goes to our text-to-speech route, which asks ElevenLabs for audio. The audio plays through the Perxona avatar, which is rendered in the visitor's browser.</li>
+    </ol>
+    <p class="sec-sub">One thing sits outside this diagram: the cloud sandbox, where a visitor tries the companion on a public site without installing it. That runs the target site in a temporary cloud browser at Browserbase. See subprocessors below.</p>
+  </section>
+
+  <section class="section trust-section" id="subprocessors">
+    <h2>Subprocessors</h2>
+    <p class="sec-sub">The services that handle data on our behalf. We will update this list before we add or change one.</p>
+    <div class="table-wrap trust-table">
+      <table class="table">
+        <thead>
+          <tr><th scope="col">Provider</th><th scope="col">What it does for us</th><th scope="col">Data it handles</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Vercel</th><td>Hosts the website and API routes, runs our functions, and provides blob storage.</td><td>All requests to our API, site maps, early-access signups and operational logs.</td></tr>
+          <tr><th scope="row">ElevenLabs</th><td>Text-to-speech for the companion's voice. Used for speech output only.</td><td>The text of the companion's reply and the chosen voice.</td></tr>
+          <tr><th scope="row">Perxona</th><td>Renders the animated avatar and lip-sync in the visitor's browser.</td><td>Loaded by the browser with our publishable key. Exactly what its engine receives is <span class="legal-tag">to be confirmed</span>.</td></tr>
+          <tr><th scope="row">LLM provider</th><td>Language model that decides what to say and which tool to use, reached through an OpenAI-compatible gateway.</td><td>The visitor's words, the conversation so far, the page snapshot and the site map. The model and gateway operator are <span class="legal-tag">named in the final list</span>.</td></tr>
+          <tr><th scope="row">Browserbase</th><td>Runs the temporary cloud browser for the sandbox demo only. Not used when the companion runs on your own site.</td><td>The public site being tried and the visitor's actions in that session. Each session starts with a fresh browser profile, stays on the chosen domain and expires after 10 minutes.</td></tr>
+          <tr><th scope="row">Google Fonts</th><td>Serves the display typeface on our own website pages.</td><td>The visitor's IP address, as with any web font. Not loaded by the companion on your site.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section trust-section" id="storage">
+    <h2>What we store, and for how long</h2>
+    <p class="sec-sub">We store as little as we can. Where a retention period is not settled yet, the table says draft.</p>
+    <div class="table-wrap trust-table">
+      <table class="table">
+        <thead>
+          <tr><th scope="col">What</th><th scope="col">Where</th><th scope="col">What is in it</th><th scope="col">Retention</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Site maps</th><td>Vercel Blob</td><td>Labels, descriptions, keywords and selectors of your controls and views, and which view each lives in. No visitor data. The companion in visitors' browsers fetches the map, so treat it as readable by anyone.</td><td>Kept until replaced or deleted. <span class="status draft">Draft: deletion on request, schedule to be set</span></td></tr>
+          <tr><th scope="row">Operational logs</th><td>Vercel function logs</td><td>Anonymous session id, page URL, browser user agent, shortened transcripts of what the visitor said and the companion said, tool calls, timings and errors.</td><td>Follows the log retention of our Vercel plan. <span class="status draft">Draft: our own limit to be set</span></td></tr>
+          <tr><th scope="row">Early-access signups</th><td>Vercel Blob (private)</td><td>The details you give on the early-access form: email, and optionally name, company, site and notes.</td><td>Until you ask us to delete it or we finish the early-access programme. <span class="status draft">Draft</span></td></tr>
+          <tr><th scope="row">Audio</th><td>Not stored by us</td><td>Voice is turned into text in the browser. Reply audio is generated on demand and played, not saved on our side.</td><td>None on our side</td></tr>
+          <tr><th scope="row">In the visitor's browser</th><td>sessionStorage, localStorage</td><td>Per-tab conversation continuity across page loads, a cached copy of the site map, the avatar's position, and the visitor's theme choice. No advertising or tracking cookies.</td><td>Tab session, or until the visitor clears site data</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="sec-sub">We do not sell data. Read the <a href="/privacy/">draft privacy policy</a> for the full picture.</p>
+  </section>
+
+  <section class="section trust-section" id="hardening">
+    <h2>Early-access hardening in progress</h2>
+    <p class="sec-sub">We would rather tell you than have you find out. These are the known gaps in early access and what is planned. We do not publish technical details of open gaps.</p>
+    <ul class="hardening">
+      <li>
+        <div><b>Site ownership and verification</b><p>Today, saving a site map for a site does not yet require proving you own it. Owner accounts, ownership verification and write tokens for site maps are planned, along with sanitising site map text and treating it strictly as data when it reaches the model.</p></div>
+        <span class="status planned">Planned</span>
+      </li>
+      <li>
+        <div><b>Rate limits and origin controls on paid routes</b><p>The routes that call the language model and the voice service need per-site origin allowlists, per-visitor rate limits and tighter size caps. Until then we watch usage closely and may throttle or pause access.</p></div>
+        <span class="status planned">Planned</span>
+      </li>
+      <li>
+        <div><b>Telemetry authentication</b><p>The endpoint that receives session telemetry needs authentication and rate limits, so that only real companion sessions on known sites can write to it.</p></div>
+        <span class="status planned">Planned</span>
+      </li>
+      <li>
+        <div><b>Avatar domain allowlisting</b><p>For now, we add your domain to the avatar allowlist for you when you join early access. A self-serve flow comes later.</p></div>
+        <span class="status planned">Manual today</span>
+      </li>
+      <li>
+        <div><b>Credential hygiene and formal reviews</b><p>Regular key rotation, an independent security review and a published data processing agreement are on the roadmap. We do not hold any security certifications today.</p></div>
+        <span class="status planned">Planned</span>
+      </li>
+    </ul>
+  </section>
+
+  <section class="section trust-section" id="disclosure">
+    <h2>Report a vulnerability</h2>
+    <p class="sec-sub">If you find something, we want to know. Please tell us before you tell anyone else.</p>
+    <div class="contact-card">
+      <p>Email the details and steps to reproduce. Use the subject line <strong>Security report</strong>. We will read every report and reply. Please test only against your own accounts and sites, avoid disrupting other people's use, and give us reasonable time to fix before you publish. We do not run a bug bounty yet. <span class="legal-tag">Response target: to be confirmed</span></p>
+      <a class="mail" href="mailto:hello@bethedictator.example?subject=Security%20report">hello@bethedictator.example</a>
+    </div>
+  </section>
+
+  <aside class="cta-band">
+    <div>
+      <h2>Want to see it first?</h2>
+      <p>Try the companion on a demo site, or ask to join early access and tell us what your security team needs.</p>
+    </div>
+    <a class="btn big" href="/early-access/">Get early access</a>
+  </aside>
+</div>
+</main>
+<footer class="site-foot">
+  <div class="foot-grid">
+    <div class="foot-brand">
+      <a class="brand" href="/">
+        <img src="/assets/blob.svg" alt="" width="28" height="28">
+        <span>Be the Dictator</span>
+      </a>
+      <p data-supreme="Your site, operated by one voice. Mandatory satisfaction, delivered promptly.">Your site, operated by voice. Obedience without the tyranny.</p>
+    </div>
+    <div class="foot-col">
+      <h4>Product</h4>
+      <a href="/#setup">Set up</a>
+      <a href="/#demo-video">Demo video</a>
+      <a href="/pricing/">Pricing</a>
+      <a href="/changelog/">Changelog</a>
+    </div>
+    <div class="foot-col">
+      <h4>Learn</h4>
+      <a href="/docs/">Docs</a>
+      <a href="/presentation/">How it works</a>
+      <a href="/use-cases/">Use cases</a>
+      <a href="/manifesto/">Manifesto</a>
+    </div>
+    <div class="foot-col">
+      <h4>Trust</h4>
+      <a href="/security/">Security</a>
+      <a href="/privacy/">Privacy</a>
+      <a href="/terms/">Terms</a>
+    </div>
+    <div class="foot-col foot-ministry">
+      <h4>Ministry of UX</h4>
+      <label class="supreme-toggle" for="supreme-toggle">
+        <input type="checkbox" class="switch" id="supreme-toggle">
+        <span>
+          <b>Supreme Mode</b>
+          <small id="supreme-status">Normal UX</small>
+        </span>
+      </label>
+      <p class="foot-legal" data-supreme="All citizens report total satisfaction. Reporting otherwise is discouraged.">No citizens were harmed in the clicking of these buttons. Be the Dictator is in early access.</p>
+    </div>
+  </div>
+</footer>
+
+<div class="supreme-toast" id="supreme-toast" role="status" aria-live="polite" hidden>
+  <span aria-hidden="true">👑</span>
+  <span id="supreme-toast-msg">Supreme Mode activated. Approval rating: mandatory.</span>
+</div>
+<script src="/assets/chrome.js"></script>
+<!-- page scripts after this line -->

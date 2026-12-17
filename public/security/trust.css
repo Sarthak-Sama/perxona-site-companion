@@ -1,0 +1,76 @@
+/* Shared styles for /security/, /privacy/ and /terms/. Builds on /assets/pages.css and theme tokens. */
+
+.trust-toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 36px; padding: 0; list-style: none; }
+.trust-toc a { display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--edge); background: var(--card); box-shadow: 0 2px 0 var(--shadow); font: 600 13.5px/1.2 var(--font); color: var(--ink); text-decoration: none; transition: transform 0.2s var(--spring), box-shadow 0.2s var(--ease); }
+.trust-toc a:hover { transform: translateY(-1px); box-shadow: 0 3px 0 var(--shadow); background: var(--sun); color: var(--char); }
+.trust-toc a:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+.trust-section { scroll-margin-top: 24px; }
+.trust-section .prose { max-width: 72ch; }
+
+/* Can / cannot columns */
+.can-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.can-grid .card ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.can-grid .card li { position: relative; padding-left: 26px; color: var(--ink-2); }
+.can-grid .card li::before { content: ""; position: absolute; left: 0; top: 0.35em; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--edge); background: var(--mint-soft); }
+.can-grid .card.cannot li::before { background: var(--coral-soft); }
+.can-grid .card li b { color: var(--ink); }
+
+/* Data-flow diagram */
+.flow-wrap { overflow-x: auto; margin: 0 0 18px; padding: 8px; border-radius: var(--r-xl); border: 2px solid var(--edge); background: var(--stage); box-shadow: var(--sh-3); background-image: linear-gradient(rgba(234,240,250,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(234,240,250,.05) 1px, transparent 1px); background-size: 28px 28px; }
+.flow-wrap svg { display: block; min-width: 760px; width: 100%; height: auto; }
+.flow-wrap:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+.flow-wrap .node { fill: var(--card); stroke: var(--edge); stroke-width: 2; }
+.flow-wrap .node.ours { fill: var(--sun); stroke: var(--char); }
+.flow-wrap .node.third { fill: var(--card); stroke-dasharray: 6 4; }
+.flow-wrap .node.browser { fill: var(--paper-2); }
+.flow-wrap .t-title { font: 700 14px var(--display); fill: var(--ink); letter-spacing: -0.02em; }
+.flow-wrap .t-title.on-sun { fill: var(--char); }
+.flow-wrap .t-sub { font: 500 12px var(--font); fill: var(--ink-2); }
+.flow-wrap .on-sun.t-sub { fill: var(--char); }
+.flow-wrap .arrow { fill: none; stroke: var(--stage-fg); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.flow-wrap .arrow-head { fill: var(--stage-fg); stroke: none; }
+.flow-wrap .lane { font: 700 12px var(--display); fill: var(--sun); letter-spacing: -0.01em; }
+.flow-wrap .note { font: 500 11.5px var(--font); fill: var(--stage-muted); }
+.flow-legend { display: flex; flex-wrap: wrap; gap: 14px 22px; margin: 0 0 18px; padding: 0; list-style: none; font-size: 14px; color: var(--ink-2); }
+.flow-legend li { display: inline-flex; align-items: center; gap: 8px; }
+.flow-legend i { width: 22px; height: 14px; border-radius: 5px; border: 2px solid var(--edge); background: var(--card); }
+.flow-legend i.ours { background: var(--sun); }
+.flow-legend i.third { border-style: dashed; }
+.flow-legend i.browser { background: var(--paper-2); }
+.flow-steps { margin: 0 0 8px; padding-left: 1.3em; color: var(--ink-2); max-width: 78ch; }
+.flow-steps li { margin: 0 0 6px; }
+.flow-steps b { color: var(--ink); }
+
+/* Tables in the trust pages */
+.trust-table .table { min-width: 680px; }
+.trust-table td:first-child, .trust-table th[scope="row"] { white-space: nowrap; }
+.status { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; border: 1.5px solid var(--line); font: 700 12px/1.2 var(--font); background: var(--paper); color: var(--ink-2); white-space: nowrap; }
+.status.planned { background: var(--sun-soft); color: var(--ink); border-color: var(--sun-2); }
+.status.draft { background: var(--coral-soft); color: var(--coral); border-color: var(--coral); }
+
+.hardening { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.hardening li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: start; padding: 16px 20px; border-radius: var(--r-lg); border: 2px solid var(--edge); background: var(--card); box-shadow: var(--sh-1); }
+.hardening li b { display: block; font: 700 16px/1.25 var(--display); letter-spacing: -0.02em; margin-bottom: 4px; }
+.hardening li p { margin: 0; color: var(--ink-2); font-size: 15px; }
+
+.contact-card { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: center; justify-content: space-between; padding: 22px 26px; border-radius: var(--r-xl); border: 2px solid var(--edge); background: var(--card); box-shadow: var(--sh-3); }
+.contact-card p { margin: 0; color: var(--ink-2); max-width: 56ch; }
+.contact-card a.mail { font: 700 18px/1.2 var(--display); letter-spacing: -0.02em; color: var(--blue); overflow-wrap: anywhere; }
+
+.legal-tag { display: inline-block; padding: 1px 8px; border-radius: 6px; background: var(--sun-soft); border: 1.5px dashed var(--sun-2); font-weight: 600; font-size: 0.92em; }
+.legal-summary { margin: 0 0 1.6em; }
+.legal-nav { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 28px; font-size: 14.5px; }
+.legal-nav a { color: var(--blue); font-weight: 600; }
+.legal ol.toc { margin: 0 0 1.6em; padding-left: 1.4em; columns: 2; column-gap: 32px; font-size: 15px; }
+.legal ol.toc li { break-inside: avoid; }
+
+@media (max-width: 720px) {
+  .can-grid { grid-template-columns: minmax(0, 1fr); }
+  .hardening li { grid-template-columns: minmax(0, 1fr); }
+  .legal ol.toc { columns: 1; }
+  .contact-card { padding: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .trust-toc a { transition: none; }
+}
