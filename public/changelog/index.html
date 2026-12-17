@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Changelog | Be the Dictator</title>
+<meta name="description" content="A dated record of what has shipped in Be the Dictator, the AI support companion that does the clicking for your visitors.">
+<link rel="canonical" href="https://bethedictator.example/changelog/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Be the Dictator">
+<meta property="og:title" content="Changelog | Be the Dictator">
+<meta property="og:description" content="A dated record of what has shipped in Be the Dictator, the AI support companion that does the clicking for your visitors.">
+<meta property="og:url" content="https://bethedictator.example/changelog/">
+<meta property="og:image" content="https://bethedictator.example/assets/blob.svg">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Changelog | Be the Dictator">
+<meta name="twitter:description" content="A dated record of what has shipped in Be the Dictator, the AI support companion that does the clicking for your visitors.">
+<meta name="twitter:image" content="https://bethedictator.example/assets/blob.svg">
+<link rel="icon" href="/assets/blob.svg" type="image/svg+xml">
+<script>
+  try {
+    const t = localStorage.getItem('pxo-theme');
+    if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+    const sys = matchMedia('(prefers-color-scheme: dark)').matches;
+    document.documentElement.dataset.dark = (t ? t === 'dark' : sys) ? '1' : '0';
+  } catch {}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/assets/theme.css">
+<link rel="stylesheet" href="/assets/pages.css">
+<link rel="stylesheet" href="/use-cases/story.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M5 7.5h14M5 12h14M5 16.5h14"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></symbol>
+  <symbol id="i-crown" viewBox="0 0 24 24"><path d="M4 17.5L5.8 7.5l6.2 4.5 6.2-4.5 1.8 10z"/><path d="M4 19.5h16"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="M8.5 8l-4 4 4 4M15.5 8l4 4-4 4M13.5 5.5l-3 13"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V11M11 10.5v-6a1.5 1.5 0 0 1 3 0v6M14 10.5V6a1.5 1.5 0 0 1 3 0v8.5c0 3.6-2.4 6-6 6-2.6 0-4-1.2-5.4-3.2L3.7 14.6a1.5 1.5 0 0 1 2.4-1.8L8 15"/></symbol>
+  <symbol id="i-page" viewBox="0 0 24 24"><path d="M6.5 3.5H14l4.5 4.5v11a1.5 1.5 0 0 1-1.5 1.5H6.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M14 3.5V8h4.5"/></symbol>
+  <symbol id="blob" viewBox="0 0 120 120">
+    <path class="blob-body" d="M60 8c26 0 50 16 50 50 0 30-20 54-50 54S10 90 10 60C10 28 34 8 60 8z"/>
+    <path class="blob-moustache" d="M52 68h16l2 8q-10 2-20 0z"/>
+  </symbol>
+</svg>
+
+<a class="skip-link" href="#main">Skip to content</a>
+<nav class="nav" aria-label="Primary">
+  <a class="brand" href="/" aria-label="Be the Dictator home">
+    <img src="/assets/blob.svg" alt="" width="28" height="28">
+    <span>Be the Dictator</span>
+  </a>
+  <div class="nav-links">
+    <a href="/#setup">Product</a>
+    <a href="/docs/">Docs</a>
+    <a href="/pricing/">Pricing</a>
+    <a href="/use-cases/">Use cases</a>
+    <a class="nav-cta" href="/#demo-video">Watch demo</a>
+    <button class="theme-btn" id="theme-btn" type="button" aria-label="Switch colour theme"><svg class="ico i-moon"><use href="#i-moon"/></svg><svg class="ico i-sun"><use href="#i-sun"/></svg></button>
+    <a class="btn sm" href="/early-access/">Get early access</a>
+    <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Toggle navigation menu"><svg class="ico i-menu"><use href="#i-menu"/></svg><svg class="ico i-close"><use href="#i-close"/></svg></button>
+  </div>
+</nav>
+<div class="mobile-menu" id="mobile-menu" hidden>
+  <a href="/#setup">Product</a>
+  <a href="/docs/">Docs</a>
+  <a href="/pricing/">Pricing</a>
+  <a href="/use-cases/">Use cases</a>
+  <a href="/#demo-video">Watch demo</a>
+  <a class="btn" href="/early-access/">Get early access</a>
+</div>
+
+<main id="main">
+  <header class="story-hero">
+    <span class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#i-crown"/></svg><span data-supreme="Official gazette of the regime">Changelog</span></span>
+    <h1>Decrees <mark>issued</mark> so far.</h1>
+    <p class="lede">A dated record of what has shipped in Be the Dictator, an AI support companion that does the clicking for your visitors. It is rebuilt from our real commit history, so nothing here is invented.</p>
+  </header>
+
+  <div class="story-main">
+    <p class="log-note">Everything before December 17 landed on a single day, 28 November 2026, so those entries are grouped by feature rather than by time.</p>
+    <ol class="log">
+      <li class="latest" data-reveal>
+        <article class="entry">
+          <div class="entry-head"><time datetime="2026-12-17">17 December 2026</time><span class="chip sun">New</span></div>
+          <h2>Pricing, founding rates and the newsreel</h2>
+          <p>Pricing: four tiers metered in decrees, a free 14-day Provisional Government for verified sites, and founding pricing for the first 20 Supreme Leaders. The live demo is now by invitation; everyone else gets the newsreel.</p>
+          <ul>
+            <li><b><a href="/pricing/">Pricing.</a></b> Self-Funded Coup (bring your own keys), Petty Tyrant ($19), Supreme Leader ($99) and Galactic Emperor (from $799).</li>
+            <li><b><a href="/#demo-video">Demo video.</a></b> A short newsreel of the companion obeying real requests, in place of the open live demo.</li>
+          </ul>
+        </article>
+      </li>
+
+      <li data-reveal>
+        <article class="entry">
+          <div class="entry-head"><time datetime="2026-12-17">17 December 2026</time><span class="chip sun">New</span></div>
+          <h2>Early access opens</h2>
+          <p>Be the Dictator now has a front door and the pages a real product needs. You can read how it works, check the price and trust details, and join the early-access list.</p>
+          <ul>
+            <li><b><a href="/early-access/">Early access signup.</a></b> Tell us your site and what you want the companion to do. Early-access regimes lock founder pricing.</li>
+            <li><b><a href="/pricing/">Pricing.</a></b> A public pricing page with plans metered in decrees per month (one decree is one visitor request, however many steps it takes).</li>
+            <li><b><a href="/docs/">Docs.</a></b> Quickstart, snippet attributes, site maps, action recipes, guardrails, browser support and troubleshooting on one page.</li>
+            <li><b>Trust pages.</b> <a href="/security/">Security</a>, <a href="/privacy/">privacy</a> and <a href="/terms/">terms</a>. Privacy and terms are drafts pending legal review, and the security page lists what is still being hardened.</li>
+            <li><b><a href="/use-cases/">Use cases</a> and <a href="/manifesto/">manifesto</a>,</b> plus this changelog.</li>
+            <li><b>Supreme Mode.</b> The footer toggle that makes the site speak like an overconfident ruler now has its own name and a toast. Everything is on one shared nav and footer.</li>
+            <li><b>Housekeeping.</b> A proper 404 page, <code>robots.txt</code>, a sitemap and link-preview metadata. Homepage testimonials are now clearly labelled satire.</li>
+          </ul>
+        </article>
+      </li>
+
+      <li data-reveal>
+        <article class="entry">
+          <div class="entry-head"><time datetime="2026-11-28">28 November 2026</time><span class="chip">Rebrand</span></div>
+          <h2>The project becomes Be the Dictator</h2>
+          <ul>
+            <li>Renamed the product and its pages as <b>Be the Dictator</b>.</li>
+            <li>Added more demo links to the homepage so you can try the companion on a sample site straight away.</li>
+          </ul>
+
+          <h3>Hosted demo and cloud sandbox <span class="chip mint">New</span></h3>
+          <ul>
+            <li>Built a hosted voice demo: enter a public website and the companion operates it in a temporary cloud browser, with no install.</li>
+            <li>Websites you enter now open directly in the hosted demo.</li>
+            <li>Matched the demo avatar with an upbeat voice.</li>
+          </ul>
+
+          <h3>Setup flow and site map builder <span class="chip mint">New</span></h3>
+          <ul>
+            <li>Stepped setup with a URL-first flow, an interactive hero demo and an explorable site map. The older builder was redesigned with tactile, pressable controls.</li>
+            <li>Added <b>ScanViz</b>, an animated explainer of how a site is scanned, and a scroll-driven presentation of how the companion works.</li>
+            <li>Unified the builder, scan visualizer and presentation under one shared theme.</li>
+            <li>Added an avatar portrait preview to the builder.</li>
+            <li>Fixed site map saving with cloud storage and changed saves to use the hosting platform's own request credentials.</li>
+          </ul>
+
+          <h3>Understanding your site <span class="chip mint">New</span></h3>
+          <ul>
+            <li><b>Site maps as a graph of views and controls,</b> built by a crawler or by an explorer that runs inside the live, rendered site.</li>
+            <li><b>Zero-config site context:</b> maps are keyed to the site, with a passive scan that merges with the live page.</li>
+            <li><b>AI enrichment</b> adds keywords, descriptions and example tasks so the companion understands intent, not just labels, and search became keyword-aware.</li>
+            <li>Hardened the page layer for real-world interfaces: openers without ARIA markup, portals, pushState routes and div-based toggles.</li>
+            <li>Sessions continue across full page loads on multi-page sites.</li>
+            <li>Fixed imprecise target matching with a shared evidence check and action and role compatibility.</li>
+          </ul>
+
+          <h3>Avatar and voice <span class="chip mint">New</span></h3>
+          <ul>
+            <li>A floating avatar stage with a transparent, boxless avatar that roams, can be dragged, sent home or minimised, and speaks in a bubble.</li>
+            <li>Lip sync driven by the voice audio, with a gapless audio queue.</li>
+            <li>A persona layer: expressions, listening and thinking postures, idle movement, and motion that matches what the companion is doing.</li>
+            <li>Sturdier avatar loading with preloading, a progress state, an error state and a 25-second deadline. Fixed a start button hidden behind the avatar.</li>
+            <li>Conversation quality: a precise echo filter so it does not hear itself, motion cues removed from captions, shorter replies and detection of browsers without speech recognition.</li>
+          </ul>
+
+          <h3>The agent and its guardrails <span class="chip mint">New</span></h3>
+          <ul>
+            <li>Replaced the earlier voice-platform integration with our own agent loop. It runs in the browser and reaches the language model through a streaming server proxy. Voice playback is the only part left with an outside voice service.</li>
+            <li>Batch step execution so several steps can run in one go, plus a site map tool so the companion can look up where things live.</li>
+            <li>Confirmation behaviour: after a guarded control asks for a yes, the companion stops acting and asks its question. Fixed buttons flagged as dangerous, and an act-first confirmation order.</li>
+            <li>Session telemetry for debugging, with a summary script.</li>
+          </ul>
+
+          <h3>Foundations <span class="chip">Initial</span></h3>
+          <ul>
+            <li>Scaffolded the site operator: API, browser SDK, crawler, builder and demo sandbox.</li>
+            <li>Added a test page, an end-to-end runner for the page layer and an end-to-end runner for the agent.</li>
+            <li>Wrote the README with run and test instructions, including the known security gaps.</li>
+          </ul>
+        </article>
+      </li>
+    </ol>
+
+    <section class="cta-band" data-reveal style="margin-top:48px">
+      <div>
+        <h2>Watch the regime grow.</h2>
+        <p>Join early access to hear about new decrees first, and to lock founder pricing.</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:12px">
+        <a class="btn" href="/early-access/">Get early access<svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        <a class="btn ghost" href="/docs/">Read the docs</a>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="site-foot">
+  <div class="foot-grid">
+    <div class="foot-brand">
+      <a class="brand" href="/">
+        <img src="/assets/blob.svg" alt="" width="28" height="28">
+        <span>Be the Dictator</span>
+      </a>
+      <p data-supreme="Your site, operated by one voice. Mandatory satisfaction, delivered promptly.">Your site, operated by voice. Obedience without the tyranny.</p>
+    </div>
+    <div class="foot-col">
+      <h4>Product</h4>
+      <a href="/#setup">Set up</a>
+      <a href="/#demo-video">Demo video</a>
+      <a href="/pricing/">Pricing</a>
+      <a href="/changelog/">Changelog</a>
+    </div>
+    <div class="foot-col">
+      <h4>Learn</h4>
+      <a href="/docs/">Docs</a>
+      <a href="/presentation/">How it works</a>
+      <a href="/use-cases/">Use cases</a>
+      <a href="/manifesto/">Manifesto</a>
+    </div>
+    <div class="foot-col">
+      <h4>Trust</h4>
+      <a href="/security/">Security</a>
+      <a href="/privacy/">Privacy</a>
+      <a href="/terms/">Terms</a>
+    </div>
+    <div class="foot-col foot-ministry">
+      <h4>Ministry of UX</h4>
+      <label class="supreme-toggle" for="supreme-toggle">
+        <input type="checkbox" class="switch" id="supreme-toggle">
+        <span>
+          <b>Supreme Mode</b>
+          <small id="supreme-status">Normal UX</small>
+        </span>
+      </label>
+      <p class="foot-legal" data-supreme="All citizens report total satisfaction. Reporting otherwise is discouraged.">No citizens were harmed in the clicking of these buttons. Be the Dictator is in early access.</p>
+    </div>
+  </div>
+</footer>
+
+<div class="supreme-toast" id="supreme-toast" role="status" aria-live="polite" hidden>
+  <span aria-hidden="true">👑</span>
+  <span id="supreme-toast-msg">Supreme Mode activated. Approval rating: mandatory.</span>
+</div>
+
+<script src="/assets/chrome.js"></script>
+<!-- page scripts after this line -->
+</body>
+</html>

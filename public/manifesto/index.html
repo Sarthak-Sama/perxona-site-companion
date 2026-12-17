@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Manifesto | Be the Dictator</title>
+<meta name="description" content="Why we built an AI support companion that does the clicking: users should command software, not obey it. Our principles and our refusals.">
+<link rel="canonical" href="https://bethedictator.example/manifesto/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Be the Dictator">
+<meta property="og:title" content="Manifesto | Be the Dictator">
+<meta property="og:description" content="Why we built an AI support companion that does the clicking: users should command software, not obey it. Our principles and our refusals.">
+<meta property="og:url" content="https://bethedictator.example/manifesto/">
+<meta property="og:image" content="https://bethedictator.example/assets/blob.svg">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Manifesto | Be the Dictator">
+<meta name="twitter:description" content="Why we built an AI support companion that does the clicking: users should command software, not obey it. Our principles and our refusals.">
+<meta name="twitter:image" content="https://bethedictator.example/assets/blob.svg">
+<link rel="icon" href="/assets/blob.svg" type="image/svg+xml">
+<script>
+  try {
+    const t = localStorage.getItem('pxo-theme');
+    if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+    const sys = matchMedia('(prefers-color-scheme: dark)').matches;
+    document.documentElement.dataset.dark = (t ? t === 'dark' : sys) ? '1' : '0';
+  } catch {}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/assets/theme.css">
+<link rel="stylesheet" href="/assets/pages.css">
+<link rel="stylesheet" href="/use-cases/story.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M5 7.5h14M5 12h14M5 16.5h14"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></symbol>
+  <symbol id="i-crown" viewBox="0 0 24 24"><path d="M4 17.5L5.8 7.5l6.2 4.5 6.2-4.5 1.8 10z"/><path d="M4 19.5h16"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="M8.5 8l-4 4 4 4M15.5 8l4 4-4 4M13.5 5.5l-3 13"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V11M11 10.5v-6a1.5 1.5 0 0 1 3 0v6M14 10.5V6a1.5 1.5 0 0 1 3 0v8.5c0 3.6-2.4 6-6 6-2.6 0-4-1.2-5.4-3.2L3.7 14.6a1.5 1.5 0 0 1 2.4-1.8L8 15"/></symbol>
+  <symbol id="i-page" viewBox="0 0 24 24"><path d="M6.5 3.5H14l4.5 4.5v11a1.5 1.5 0 0 1-1.5 1.5H6.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M14 3.5V8h4.5"/></symbol>
+  <symbol id="blob" viewBox="0 0 120 120">
+    <path class="blob-body" d="M60 8c26 0 50 16 50 50 0 30-20 54-50 54S10 90 10 60C10 28 34 8 60 8z"/>
+    <path class="blob-moustache" d="M52 68h16l2 8q-10 2-20 0z"/>
+  </symbol>
+</svg>
+
+<a class="skip-link" href="#main">Skip to content</a>
+<nav class="nav" aria-label="Primary">
+  <a class="brand" href="/" aria-label="Be the Dictator home">
+    <img src="/assets/blob.svg" alt="" width="28" height="28">
+    <span>Be the Dictator</span>
+  </a>
+  <div class="nav-links">
+    <a href="/#setup">Product</a>
+    <a href="/docs/">Docs</a>
+    <a href="/pricing/">Pricing</a>
+    <a href="/use-cases/">Use cases</a>
+    <a class="nav-cta" href="/#demo-video">Watch demo</a>
+    <button class="theme-btn" id="theme-btn" type="button" aria-label="Switch colour theme"><svg class="ico i-moon"><use href="#i-moon"/></svg><svg class="ico i-sun"><use href="#i-sun"/></svg></button>
+    <a class="btn sm" href="/early-access/">Get early access</a>
+    <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Toggle navigation menu"><svg class="ico i-menu"><use href="#i-menu"/></svg><svg class="ico i-close"><use href="#i-close"/></svg></button>
+  </div>
+</nav>
+<div class="mobile-menu" id="mobile-menu" hidden>
+  <a href="/#setup">Product</a>
+  <a href="/docs/">Docs</a>
+  <a href="/pricing/">Pricing</a>
+  <a href="/use-cases/">Use cases</a>
+  <a href="/#demo-video">Watch demo</a>
+  <a class="btn" href="/early-access/">Get early access</a>
+</div>
+
+<main id="main">
+  <header class="mf-hero">
+    <span class="eyebrow"><svg class="ico" aria-hidden="true"><use href="#i-crown"/></svg><span data-supreme="Proclamation, in force immediately">The Manifesto</span></span>
+    <h1>Users should <span class="cmd">command</span> software, not <span class="obey">obey</span> it.</h1>
+    <p class="lede">Be the Dictator is an AI support companion that does the clicking for your visitors. This page is why we built it, and the rules it plays by.</p>
+  </header>
+
+  <section class="mf-letter" aria-labelledby="letter-h">
+    <div class="prose" data-reveal>
+      <h2 id="letter-h" class="sr">A note from the founder</h2>
+      <p>Software gives orders. Go to Settings. Open the Account tab. Scroll past the fold. Find the small grey link, and be quick about it, because the session expires. We call this "user experience" and the user calls it obeying.</p>
+      <p>Somewhere along the way we decided that the person who wanted something done should learn how our product is organised first. They learn our vocabulary, our menus and our one hidden toggle. Then they file a ticket anyway, and we call that a deflection problem.</p>
+      <p>I think that is backwards. The visitor knows what they want. The product knows where everything is. The missing piece is a middleman who speaks both languages, and who does the clicking so nobody has to hunt for the button.</p>
+      <p>So we built a companion. It lives on your site, takes a spoken or typed request, finds the control, opens whatever has to be opened, and presses it while showing what it is doing. The visitor stays in charge. The tyranny is the joke. The person giving the orders is the user.</p>
+      <p>Being in charge also means being able to say no. So the companion asks before it destroys anything, says out loud what it just did, and never touches your site in ways you did not allow. Those are the rules below. I would like you to hold us to them.</p>
+      <div class="mf-sign">
+        <img src="/assets/blob.svg" alt="" width="40" height="40">
+        <div>The founder<span>Be the Dictator, early access, December 2026</span></div>
+      </div>
+    </div>
+    <aside class="mf-aside" aria-label="House ruler">
+      <div class="mf-blob" aria-hidden="true">
+        <svg viewBox="0 0 120 120"><use href="#blob"/></svg><span class="eye l"><i></i></span><span class="eye r"><i></i></span>
+        <svg class="crown" viewBox="0 0 52 36"><path d="M3 31L6 8l13 11L26 3l7 16L46 8l3 23z"/></svg>
+      </div>
+      <div>
+        <p>Generalissimo Clickwell of the Republic of Dropdownia</p>
+        <small>House ruler and ceremonial mascot. Opinions are mandatory and not legally binding.</small>
+      </div>
+    </aside>
+  </section>
+
+  <section class="mf-sec" aria-labelledby="art-h">
+    <h2 id="art-h">Articles of the Republic</h2>
+    <p class="sec-sub">Four principles the product is built on. Each has a decree-sounding name and a plain-language meaning.</p>
+    <ol class="articles">
+      <li data-reveal>
+        <h3>Ask before destroying.</h3>
+        <p>Deleting, cancelling, removing and anything you mark with a raised hand needs a fresh "yes" from the visitor, every time. A guarded control is never pressed on a guess.</p>
+        <p class="plain">In plain terms: guarded controls always ask first, and a "no" leaves everything untouched.</p>
+      </li>
+      <li data-reveal>
+        <h3>Never hide the deed.</h3>
+        <p>The companion says what it is about to do and what it did. Each step is highlighted on the page while it talks. Nothing happens behind a curtain.</p>
+        <p class="plain">In plain terms: every action is visible and narrated, and each request is logged as a decree with its outcome.</p>
+      </li>
+      <li data-reveal>
+        <h3>Rule the site as it stands.</h3>
+        <p>You should not have to rebuild your product to give it a companion. It reads the page as it is, including tabs, accordions, dialogs and menus built any which way, and works with what is there.</p>
+        <p class="plain">In plain terms: no API integration, no rewrite and no special markup required.</p>
+      </li>
+      <li data-reveal>
+        <h3>One script tag.</h3>
+        <p>Installation is a single line of HTML. If it takes a project plan to turn on, we built the wrong thing.</p>
+        <p class="plain">In plain terms: paste the snippet, scan your site, and the companion is live. Remove the tag and it is gone.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="mf-sec" aria-labelledby="never-h">
+    <h2 id="never-h">Things this regime will never do</h2>
+    <p class="sec-sub">A good ruler is known by what they refuse. These are our standing refusals.</p>
+    <ul class="never">
+      <li data-reveal>
+        <span class="x"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></span>
+        <h3>Fill in personal data</h3>
+        <p>It will point at your email, address or card field and wait for you to type it. It does not enter personal details on a visitor's behalf.</p>
+      </li>
+      <li data-reveal>
+        <span class="x"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></span>
+        <h3>Take payments</h3>
+        <p>It will take you to the checkout. It will not complete a purchase. Paying is a decision a person makes with their own hands.</p>
+      </li>
+      <li data-reveal>
+        <span class="x"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></span>
+        <h3>Act without a yes</h3>
+        <p>On a guarded control, silence is not consent. No answer means no action, and an explicit "no" is respected.</p>
+      </li>
+    </ul>
+    <aside class="callout warn mf-honest">
+      <b>One more honest line</b>
+      <p>The guard stops the companion from acting alone. It is a client-side safety feature, not a security boundary: scripts on your page can still click what they like. We say so on <a href="/security/">the security page</a> so nobody has to find it out the hard way.</p>
+    </aside>
+  </section>
+
+  <section class="mf-cta">
+    <div class="cta-band" data-reveal>
+      <div>
+        <h2>Join the republic.</h2>
+        <p>Be the Dictator is in early access. Sign up to put a companion on your site and lock founding pricing, or <a href="/#demo-video">watch the demo</a> first.</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:12px">
+        <a class="btn" href="/early-access/">Get early access<svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        <a class="btn ghost" href="/use-cases/">See use cases</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="foot-grid">
+    <div class="foot-brand">
+      <a class="brand" href="/">
+        <img src="/assets/blob.svg" alt="" width="28" height="28">
+        <span>Be the Dictator</span>
+      </a>
+      <p data-supreme="Your site, operated by one voice. Mandatory satisfaction, delivered promptly.">Your site, operated by voice. Obedience without the tyranny.</p>
+    </div>
+    <div class="foot-col">
+      <h4>Product</h4>
+      <a href="/#setup">Set up</a>
+      <a href="/#demo-video">Demo video</a>
+      <a href="/pricing/">Pricing</a>
+      <a href="/changelog/">Changelog</a>
+    </div>
+    <div class="foot-col">
+      <h4>Learn</h4>
+      <a href="/docs/">Docs</a>
+      <a href="/presentation/">How it works</a>
+      <a href="/use-cases/">Use cases</a>
+      <a href="/manifesto/">Manifesto</a>
+    </div>
+    <div class="foot-col">
+      <h4>Trust</h4>
+      <a href="/security/">Security</a>
+      <a href="/privacy/">Privacy</a>
+      <a href="/terms/">Terms</a>
+    </div>
+    <div class="foot-col foot-ministry">
+      <h4>Ministry of UX</h4>
+      <label class="supreme-toggle" for="supreme-toggle">
+        <input type="checkbox" class="switch" id="supreme-toggle">
+        <span>
+          <b>Supreme Mode</b>
+          <small id="supreme-status">Normal UX</small>
+        </span>
+      </label>
+      <p class="foot-legal" data-supreme="All citizens report total satisfaction. Reporting otherwise is discouraged.">No citizens were harmed in the clicking of these buttons. Be the Dictator is in early access.</p>
+    </div>
+  </div>
+</footer>
+
+<div class="supreme-toast" id="supreme-toast" role="status" aria-live="polite" hidden>
+  <span aria-hidden="true">👑</span>
+  <span id="supreme-toast-msg">Supreme Mode activated. Approval rating: mandatory.</span>
+</div>
+
+<script src="/assets/chrome.js"></script>
+<!-- page scripts after this line -->
+</body>
+</html>
